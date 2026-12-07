@@ -9,3 +9,5 @@ Session-level gate uses the exact Java worker compiled into the patched JAR and 
 ## Actual core smoke gate
 
 The first full core runtime gate uses an original MIDlet drawing three exact RGB stripes and exits on a key. Host frontend harness links actual patched core, starts real Java 8 JAR using the established argument-reordering wrapper, validates RGB565 pixels, synthetic stereo callback, a pause gap and resumption, and 0xFD shutdown. No game files or audio device; game sound explicitly off. Timeout bounds the run. This is not real RetroArch UI playback, full reset verification, real game sound or ARM performance. CI must pass before claiming runtime success.
+
+First smoke CI at 9308e71 stopped during fixture compilation: upstream Canvas.keyPressed is public, unlike the test's protected override. Fixed fixture visibility and provided a no-op rumble callback in the host frontend (upstream calls it even at zero strength). No PCM or game-specific behavior changed; runtime gate remains pending.

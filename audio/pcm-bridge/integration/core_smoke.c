@@ -12,6 +12,9 @@
 static const char *system_dir, *save_dir;
 static bool shutdown_seen, press, rgb565;
 static unsigned video_frames, stripe_frames, audio_batches, audible, silent, inputs;
+static bool rumble_stub(unsigned port, enum retro_rumble_effect effect, uint16_t strength) {
+    (void)port; (void)effect; (void)strength; return true;
+}
 static bool environment(unsigned cmd, void *data) {
     switch (cmd) {
     case RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY:
@@ -30,6 +33,9 @@ static bool environment(unsigned cmd, void *data) {
         else v->value = NULL;
         return v->value != NULL;
     }
+    case RETRO_ENVIRONMENT_GET_RUMBLE_INTERFACE:
+        ((struct retro_rumble_interface *)data)->set_rumble_state = rumble_stub;
+        return true;
     case RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE:
     case RETRO_ENVIRONMENT_GET_FASTFORWARDING:
         *(bool *)data = false; return true;

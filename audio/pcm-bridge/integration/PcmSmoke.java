@@ -13,7 +13,7 @@ public final class PcmSmoke extends MIDlet {
                 g.setColor(0x00ff00); g.fillRect(w/3, 0, w/3, h);
                 g.setColor(0x0000ff); g.fillRect(2*(w/3), 0, w-2*(w/3), h);
             }
-            protected void keyPressed(int key) { PcmSmoke.this.notifyDestroyed(); }
+            @Override public void keyPressed(int key) { PcmSmoke.this.notifyDestroyed(); }
         };
         screen.setFullScreenMode(true);
         Display.getDisplay(this).setCurrent(screen);
