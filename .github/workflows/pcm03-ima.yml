@@ -1,4 +1,4 @@
-name: PCM03 actual MMAPI mono IMA ADPCM
+name: PCM03 actual MMAPI IMA ADPCM and G711
 on:
   push:
     branches: [experiment/pcm-audio-bridge-01]
@@ -64,16 +64,19 @@ jobs:
         run: |
           mkdir "$RUNNER_TEMP/ima-unit"
           JAR="$RUNNER_TEMP/pcm03-ima/build/freej2me_plus-lr.jar"
-          javac -source 8 -target 8 -cp "$JAR" -d "$RUNNER_TEMP/ima-unit" audio/pcm-bridge/ima-integration/{ImaSmoke,ImaInputTest}.java
+          javac -source 8 -target 8 -cp "$JAR" -d "$RUNNER_TEMP/ima-unit" audio/pcm-bridge/ima-integration/{ImaSmoke,StereoImaSmoke,ImaInputTest}.java
           timeout 30s java -cp "$JAR:$RUNNER_TEMP/ima-unit" ImaInputTest
       - name: Verify real MMAPI mono IMA ADPCM
         run: bash scripts/test-pcm03-ima.sh "$RUNNER_TEMP/pcm03-ima" "$RUNNER_TEMP/pcm03-ima-smoke"
+      - name: Verify real MMAPI stereo IMA ADPCM
+        run: bash scripts/test-pcm03-ima.sh "$RUNNER_TEMP/pcm03-ima" "$RUNNER_TEMP/pcm03-ima-stereo-smoke" StereoImaSmoke
       - name: Preserve host diagnostic logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: pcm03-ima-logs
           path: |
+            ${{ runner.temp }}/pcm03-ima-stereo-smoke/run.log
             ${{ runner.temp }}/pcm03-ima-smoke/run.log
             ${{ runner.temp }}/pcm03-wav-smoke/run.log
             ${{ runner.temp }}/pcm03-wav-smoke/system/freej2me_system/FreeJ2ME.log

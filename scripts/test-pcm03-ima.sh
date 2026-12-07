@@ -5,6 +5,12 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$(realpath "$1")"
 OUT="$2"
 MODE=mixed
+FIXTURE="${3:-ImaSmoke}"
+case "$FIXTURE" in
+  ImaSmoke) CFLAG=;;
+  StereoImaSmoke) CFLAG=-DPCM03_STEREO_IMA;;
+  *) exit 2;;
+esac
 mkdir "$OUT"
 OUT="$(realpath "$OUT")"
 NATIVE="$SRC/src/libretro"
@@ -24,24 +30,24 @@ exec java -Xms16m -Xmx96m -Djava.awt.headless=true "$ENC" -jar "$JAR" "$@"
 WRAPPER
 chmod 755 "$BIN/java"
 javac -source 8 -target 8 -cp "$JAR" -d "$OUT/classes" \
-    "$ROOT/audio/pcm-bridge/ima-integration/ImaSmoke.java"
-cat > "$OUT/manifest.mf" <<'MANIFEST'
+    "$ROOT/audio/pcm-bridge/ima-integration/$FIXTURE.java"
+cat > "$OUT/manifest.mf" <<MANIFEST
 Manifest-Version: 1.0
-MIDlet-Name: ImaSmoke
+MIDlet-Name: $FIXTURE
 MIDlet-Vendor: RG35XX-Test
 MIDlet-Version: 1.0.0
-MIDlet-1: ImaSmoke, , ImaSmoke
+MIDlet-1: $FIXTURE, , $FIXTURE
 MicroEdition-Configuration: CLDC-1.1
 MicroEdition-Profile: MIDP-2.0
 
 MANIFEST
-jar cfm "$OUT/ImaSmoke.jar" "$OUT/manifest.mf" -C "$OUT/classes" .
-cc -std=c99 -O2 -Wall -Wextra -Werror -I"$NATIVE" \
+jar cfm "$OUT/$FIXTURE.jar" "$OUT/manifest.mf" -C "$OUT/classes" .
+cc $CFLAG -std=c99 -O2 -Wall -Wextra -Werror -I"$NATIVE" \
     "$ROOT/audio/pcm-bridge/ima-integration/ima_smoke.c" \
     "$CORE" -Wl,-rpath,"$NATIVE" -lm -o "$OUT/core_smoke"
 # timeout signals the test process group, including its Java child.
 set +e
-(cd "$OUT" && timeout --kill-after=5s 45s ./core_smoke "$OUT/system" "$OUT/saves" "$OUT/ImaSmoke.jar") >"$OUT/run.log" 2>&1
+(cd "$OUT" && timeout --kill-after=5s 45s ./core_smoke "$OUT/system" "$OUT/saves" "$OUT/$FIXTURE.jar") >"$OUT/run.log" 2>&1
 rc=$?
 cat "$OUT/run.log"
 set -e

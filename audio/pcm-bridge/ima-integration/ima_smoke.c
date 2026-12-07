@@ -82,7 +82,13 @@ static size_t audio(const int16_t *pcm, size_t n) {
     for(size_t i=0;i<n*2;i++){
         int32_t v=pcm[i];
         CHECK(v>=-4736 && v<=4736);
-        if(i%2==0){CHECK(v==pcm[i+1]);if(v>4000)positive++;if(v< -4000)negative++;}
+        if(i%2==0){ 
+#ifdef PCM03_STEREO_IMA
+            CHECK(v==-pcm[i+1]);
+#else
+            CHECK(v==pcm[i+1]);
+#endif
+            if(v>4000)positive++;if(v< -4000)negative++;}
         energy+=(uint64_t)(v*v);
         if(v)nonzero=true;
     }

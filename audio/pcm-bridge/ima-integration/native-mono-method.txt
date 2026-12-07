@@ -24,3 +24,37 @@
         return out;
     }
 
+    /** Microsoft IMA stereo: initial frame, then four bytes per channel per group. */
+    public static synchronized byte[] decodeStereoBlocksNative(byte[] in,int off,int len,int align,int frames) throws IOException
+    {
+        if(off<0||len<=0||off>in.length-len||align<16||(align-8)%8!=0||len%align!=0
+            ||frames<=0||frames>1048576||frames>(long)(len/align)*(align-7))
+            throw new IOException("invalid stereo IMA geometry");
+        byte[] out=new byte[frames*4];
+        int pos=0;
+        for(int p=off;p<off+len&&pos<frames;p+=align){
+            for(byte ch=0;ch<2;ch++){
+                int q=p+4*ch,index=in[q+2]&255;
+                if(index>88||in[q+3]!=0)throw new IOException("invalid stereo IMA state");
+                short v=(short)((in[q]&255)|((in[q+1]&255)<<8));
+                predictedSample[ch]=v;tableIndex[ch]=(byte)index;
+                out[4*pos+2*ch]=(byte)v;out[4*pos+2*ch+1]=(byte)(v>>8);
+            }
+            pos++;
+            for(int q=p+8;q<p+align&&pos<frames;q+=8){
+                int count=Math.min(8,frames-pos);
+                for(byte ch=0;ch<2;ch++){
+                    for(int i=0;i<count;i++){
+                        int packed=in[q+4*ch+i/2]&255;
+                        short v=decodeSample(ch,(byte)((packed>>((i%2)*4))&15));
+                        int d=4*(pos+i)+2*ch;
+                        out[d]=(byte)v;out[d+1]=(byte)(v>>8);
+                    }
+                }
+                pos+=count;
+            }
+        }
+        if(pos!=frames)throw new IOException("short stereo IMA decode");
+        return out;
+    }
+
