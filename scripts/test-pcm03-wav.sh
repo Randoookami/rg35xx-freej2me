@@ -19,7 +19,7 @@ test "$1" = "-jar" || exit 2
 ENC="$2"
 JAR="$3"
 shift 3
-export FREEJ2ME_PCM03_MODE=midi
+export FREEJ2ME_PCM03_MODE=mixed
 exec java -Xms16m -Xmx96m -Djava.awt.headless=true "$ENC" -jar "$JAR" "$@"
 WRAPPER
 chmod 755 "$BIN/java"
