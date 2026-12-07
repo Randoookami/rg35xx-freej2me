@@ -1,0 +1,26 @@
+    /** Experimental native-rate mono IMA blocks; reuse the existing nibble decoder. */
+    public static synchronized byte[] decodeMonoBlocksNative(byte[] in,int off,int len,int align,int frames) throws IOException
+    {
+        if (off<0 || len<=0 || off>in.length-len || align<5 || len%align!=0 || frames<=0
+            || frames>2097152 || frames>(long)(len/align)*(1+2L*(align-4)))
+            throw new IOException("invalid IMA block geometry");
+        byte[] out=new byte[frames*2];
+        int pos=0;
+        for(int p=off;p<off+len && pos<frames;p+=align){
+            int index=in[p+2]&255;
+            if(index>88 || in[p+3]!=0)throw new IOException("invalid IMA block state");
+            predictedSample[LEFTCHANNEL]=(short)((in[p]&255)|((in[p+1]&255)<<8));
+            tableIndex[LEFTCHANNEL]=(byte)index;
+            short v=predictedSample[LEFTCHANNEL];
+            out[2*pos]=(byte)v;out[2*pos+1]=(byte)(v>>8);pos++;
+            for(int i=p+4;i<p+align&&pos<frames;i++){
+                for(int shift=0;shift<=4&&pos<frames;shift+=4){
+                    v=decodeSample(LEFTCHANNEL,(byte)((in[i]>>shift)&15));
+                    out[2*pos]=(byte)v;out[2*pos+1]=(byte)(v>>8);pos++;
+                }
+            }
+        }
+        if(pos!=frames)throw new IOException("short IMA decode");
+        return out;
+    }
+

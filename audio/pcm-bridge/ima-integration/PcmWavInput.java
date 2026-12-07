@@ -1,0 +1,63 @@
+package org.recompile.freej2me.pcm;
+
+import java.io.*;
+import javax.sound.sampled.*;
+import javax.microedition.media.decoders.WAVImaADPCMDecoder;
+
+/** Experimental bounded RIFF input. Standard PCM or complete mono IMA blocks. */
+public final class PcmWavInput {
+    private PcmWavInput(){}
+    private static final int MAX_FILE=4*1024*1024;
+    private static void check(boolean valid,String why)throws IOException{
+        if(!valid)throw new IOException("WAV: "+why);
+    }
+    private static boolean tag(byte[] b,int p,String s){
+        if(p<0||p>b.length-4)return false;
+        for(int i=0;i<4;i++)if((b[p+i]&255)!=s.charAt(i))return false;
+        return true;
+    }
+    private static int u16(byte[] b,int p){return (b[p]&255)|((b[p+1]&255)<<8);}
+    private static long u32(byte[] b,int p){return u16(b,p)|((long)u16(b,p+2)<<16);}
+    public static AudioInputStream open(InputStream stream,int budget)throws IOException,UnsupportedAudioFileException{
+        byte[] b;
+        try(InputStream in=stream;ByteArrayOutputStream buffer=new ByteArrayOutputStream()){
+            byte[] temp=new byte[8192];
+            int n;
+            while((n=in.read(temp))!=-1){
+                check(n>0 && n<=MAX_FILE-buffer.size(),"file limit or stalled read");
+                buffer.write(temp,0,n);
+            }
+            b=buffer.toByteArray();
+        }
+        check(b.length>=12 && tag(b,0,"RIFF") && tag(b,8,"WAVE"),"RIFF/WAVE");
+        long riffEnd=8+u32(b,4);
+        check(riffEnd>=12 && riffEnd<=b.length,"RIFF length");
+        int fmt=-1,fmtLen=0,data=-1,dataLen=0;
+        long fact=-1;
+        for(int p=12;p<riffEnd;){
+            check(p+8L<=riffEnd,"chunk header");
+            long size=u32(b,p+4), next=p+8L+size+(size&1);
+            check(next<=riffEnd,"chunk length");
+            if(tag(b,p,"fmt ")){check(fmt<0&&size>=16,"fmt");fmt=p+8;fmtLen=(int)size;}
+            else if(tag(b,p,"data")){check(data<0,"duplicate data");data=p+8;dataLen=(int)size;}
+            else if(tag(b,p,"fact")){check(size>=4&&fact<0,"fact");fact=u32(b,p+8);}
+            p=(int)next;
+        }
+        check(fmt>=0&&data>=0&&dataLen>0,"missing chunks");
+        int codec=u16(b,fmt);
+        if(codec==1)return AudioSystem.getAudioInputStream(new ByteArrayInputStream(b));
+        check(codec==17,"unsupported codec "+codec);
+        int channels=u16(b,fmt+2),align=u16(b,fmt+12),bits=u16(b,fmt+14);
+        long rate=u32(b,fmt+4);
+        check(channels==1&&bits==4&&rate>=4000&&rate<=192000,"mono IMA format");
+        check(fmtLen>=20&&u16(b,fmt+16)>=2&&u16(b,fmt+16)<=fmtLen-18,"IMA extra format");
+        check(align>=5&&dataLen%align==0,"complete IMA blocks");
+        int perBlock=1+2*(align-4);
+        check(u16(b,fmt+18)==perBlock,"samples per block");
+        long frames=(long)(dataLen/align)*perBlock;
+        if(fact>=0){check(fact>frames-perBlock&&fact<=frames,"fact sample count");frames=fact;}
+        check(frames*2<=PcmMixer.MAX_CLIP_BYTES && (frames*44100+rate-1)/rate<=budget/4,"decoded budget");
+        byte[] pcm=WAVImaADPCMDecoder.decodeMonoBlocksNative(b,data,dataLen,align,(int)frames);
+        return new AudioInputStream(new ByteArrayInputStream(pcm),new AudioFormat((int)rate,16,1,true,false),frames);
+    }
+}
