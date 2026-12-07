@@ -43,3 +43,13 @@ jobs:
           test -s "$SRC/src/libretro/freej2me_plus_libretro.so"
           test -s "$SRC/build/freej2me_plus-lr.jar"
           echo PCM02_INTEGRATED_BUILD_GATE=PASS
+      - name: Exercise authenticated session against the actual compiled Java worker
+        run: |
+          SRC="$RUNNER_TEMP/pcm02-integrated"
+          TEST="$RUNNER_TEMP/pcm02-session"
+          mkdir "$TEST"
+          javac -source 8 -target 8 -cp "$SRC/build/freej2me_plus-lr.jar" -d "$TEST" audio/pcm-bridge/integration/Pcm02SessionWorkerTest.java
+          cc -std=c99 -O2 -Wall -Wextra -Werror -I"$SRC/src/libretro" \
+            "$SRC/src/libretro/pcm02_session.c" "$SRC/src/libretro/pcm02_transport.c" \
+            audio/pcm-bridge/integration/session_test.c -o "$TEST/session_test"
+          timeout 20s "$TEST/session_test" "$SRC/build/freej2me_plus-lr.jar:$TEST"
