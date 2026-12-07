@@ -1,0 +1,58 @@
+name: PCM03 actual MMAPI MIDI integration
+on:
+  push:
+    branches: [experiment/pcm-audio-bridge-01]
+    paths:
+      - 'audio/pcm-bridge/midi-integration/**'
+      - 'scripts/apply-pcm03-midi.py'
+      - 'scripts/test-pcm03-midi.sh'
+      - '.github/workflows/pcm03-midi.yml'
+  pull_request:
+    paths:
+      - 'audio/pcm-bridge/midi-integration/**'
+      - 'audio/pcm-bridge/mixer/**'
+      - 'audio/pcm-bridge/integration/**'
+      - 'audio/pcm-bridge/transport/**'
+      - 'scripts/apply-pcm03-midi.py'
+      - 'scripts/test-pcm03-midi.sh'
+      - '.github/workflows/pcm03-midi.yml'
+permissions:
+  contents: read
+jobs:
+  midi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: TASEmulators/freej2me-plus
+          ref: 52b25f75824d247c23e352625be45157bfe87620
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+      - name: Install Ant
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ant
+      - name: Build opt-in MIDI core and Java JAR
+        run: |
+          SRC="$RUNNER_TEMP/pcm03-midi"
+          python3 scripts/apply-pcm03-midi.py "$PWD/upstream" "$SRC"
+          make -C "$SRC/src/libretro" -j2 platform=unix
+          (cd "$SRC" && ant -Dsource.version=1.8 -Dtarget.version=1.8 jar-libretro)
+      - name: Verify original synthetic regression
+        run: bash scripts/test-pcm02-core.sh "$RUNNER_TEMP/pcm03-midi" "$RUNNER_TEMP/pcm03-synthetic"
+      - name: Play and stop actual MMAPI MIDI via native callback
+        run: bash scripts/test-pcm03-midi.sh "$RUNNER_TEMP/pcm03-midi" "$RUNNER_TEMP/pcm03-midi-smoke"
+      - name: Preserve host diagnostic logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pcm03-midi-logs
+          path: |
+            ${{ runner.temp }}/pcm03-midi-smoke/run.log
+            ${{ runner.temp }}/pcm03-midi-smoke/system/freej2me_system/FreeJ2ME.log
+          if-no-files-found: ignore
+          retention-days: 7
