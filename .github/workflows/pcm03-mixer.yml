@@ -24,5 +24,6 @@ jobs:
       - name: Compile and exercise bounded mixer
         run: |
           mkdir "$RUNNER_TEMP/pcm03-mixer"
-          javac -XDignore.symbol.file -source 8 -target 8 -d "$RUNNER_TEMP/pcm03-mixer" audio/pcm-bridge/mixer/PcmMixer.java audio/pcm-bridge/mixer/PcmStreamSource.java audio/pcm-bridge/mixer/MixerTest.java
+          javac -XDignore.symbol.file -source 8 -target 8 -d "$RUNNER_TEMP/pcm03-mixer" audio/pcm-bridge/mixer/PcmMixer.java audio/pcm-bridge/mixer/PcmStreamSource.java audio/pcm-bridge/mixer/MixerTest.java audio/pcm-bridge/mixer/SequencerTest.java
           timeout 30s java -Djava.awt.headless=true -cp "$RUNNER_TEMP/pcm03-mixer" MixerTest
+          timeout 30s java -Djava.awt.headless=true -cp "$RUNNER_TEMP/pcm03-mixer" SequencerTest
