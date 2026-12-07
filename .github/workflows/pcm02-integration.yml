@@ -53,3 +53,5 @@ jobs:
             "$SRC/src/libretro/pcm02_session.c" "$SRC/src/libretro/pcm02_transport.c" \
             audio/pcm-bridge/integration/session_test.c -o "$TEST/session_test"
           timeout 20s "$TEST/session_test" "$SRC/build/freej2me_plus-lr.jar:$TEST"
+      - name: Run actual core with original synthetic MIDlet
+        run: bash scripts/test-pcm02-core.sh "$RUNNER_TEMP/pcm02-integrated" "$RUNNER_TEMP/pcm02-core-smoke"
