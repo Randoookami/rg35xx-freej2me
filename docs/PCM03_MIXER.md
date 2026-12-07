@@ -9,3 +9,5 @@ Tests: exact signed saturation, stereo gain, muted source progression, pause, fi
 Run via PCM03 bounded software mixer workflow on Java 8; no ALSA device required.
 
 A separate real-time feasibility test connects Java 8 MidiSystem.getSequencer(false) to the same Gervill stream and renders 120 blocks paced at 60 Hz using absolute monotonic deadlines. Original generated MIDI sequence has note-on at 250 ms and note-off/all-sound-off at 750 ms. Broad pre/active/post windows check timing and natural sequencer completion; late-block count and maximum render time are observations, not ARM performance guarantees. This is not actual FreeJ2ME Manager integration, and pause/reset/fast-forward synchronization remains open.
+
+First paced sequencer CI at 1b648f5 failed its note timing assertion in both runs; all exact mixer and direct Gervill-mix gates still passed. The next bounded diagnostic preserves timing thresholds and forwards MIDI timestamps unchanged, records note messages and render RMS at 100 ms intervals, and prints window metrics before assertions. No evidence yet of the particular timing failure cause. Do not wire Manager until this is understood.
