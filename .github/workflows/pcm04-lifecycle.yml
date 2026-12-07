@@ -1,0 +1,76 @@
+name: PCM04 differential lifecycle diagnostic
+on:
+  push:
+    branches: [experiment/pcm-audio-bridge-01]
+    paths:
+      - 'audio/pcm-bridge/qualification/**'
+      - 'scripts/test-pcm04-lifecycle.sh'
+      - 'audio/pcm-bridge/transport/**'
+      - 'scripts/apply-pcm02-integration.py'
+      - '.github/workflows/pcm04-lifecycle.yml'
+  pull_request:
+    paths:
+      - 'audio/pcm-bridge/qualification/**'
+      - 'scripts/test-pcm04-lifecycle.sh'
+      - 'audio/pcm-bridge/transport/**'
+      - 'scripts/apply-pcm02-integration.py'
+      - '.github/workflows/pcm04-lifecycle.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: TASEmulators/freej2me-plus
+          ref: 52b25f75824d247c23e352625be45157bfe87620
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+      - name: Install build dependencies
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ant
+      - name: Build baseline and current mixed backend
+        run: |
+          BASE="$RUNNER_TEMP/pcm04-base"
+          SRC="$RUNNER_TEMP/pcm04-bridge"
+          git clone --local --no-hardlinks --quiet "$PWD/upstream" "$BASE"
+          git -C "$BASE" checkout --detach --quiet 52b25f75824d247c23e352625be45157bfe87620
+          python3 scripts/apply-midlet-exit-experiment.py "$BASE"
+          patch --batch -d "$BASE" -p1 < patches/0001-rg35xx-rgb565.patch
+          python3 scripts/apply-pcm03-ima.py "$PWD/upstream" "$SRC"
+          for tree in "$BASE" "$SRC"; do
+            make -C "$tree/src/libretro" -j2 platform=unix
+            (cd "$tree" && ant -Dsource.version=1.8 -Dtarget.version=1.8 jar-libretro)
+          done
+      - name: Observe reset and repeat lifecycle independently
+        run: |
+          mkdir "$RUNNER_TEMP/pcm04-logs"
+          failed=0
+          for scenario in repeat reset; do
+            for mode in baseline bridge; do
+              src="$RUNNER_TEMP/pcm04-bridge"
+              arg=()
+              if [[ "$mode" == baseline ]]; then src="$RUNNER_TEMP/pcm04-base"; arg=(baseline); fi
+              log="$RUNNER_TEMP/pcm04-logs/$mode-$scenario.log"
+              rc=0
+              bash scripts/test-pcm04-lifecycle.sh "$src" "$RUNNER_TEMP/pcm04-$mode-$scenario" "$scenario" "${arg[@]}" >"$log" 2>&1 || rc=$?
+              cat "$log"
+              echo "PCM04_DIFFERENTIAL mode=$mode scenario=$scenario rc=$rc"
+              if [[ "$rc" != 0 ]]; then failed=1; fi
+            done
+          done
+          exit "$failed"
+      - name: Preserve lifecycle diagnostic logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pcm04-lifecycle-logs
+          path: ${{ runner.temp }}/pcm04-logs/
+          if-no-files-found: ignore
+          retention-days: 7
