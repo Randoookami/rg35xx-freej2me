@@ -14,7 +14,7 @@
 
 ## Next priorities
 
-1. **Audio / MIDI — open [#3](https://github.com/Randoookami/rg35xx-freej2me/issues/3).** Reproduce the recorded `Manager.retrieveAvailableSynthIndex` / `MIDIPlayer` / Nokia Sound error, inspect soundfont/synthesizer and Java/native output paths, and test isolated opt-in audio configurations. Preserve the silent baseline and avoid game-specific emulator patches.
+1. **Audio / MIDI — open [#3](https://github.com/Randoookami/rg35xx-freej2me/issues/3).** December 7 hardware experiments restored MIDI/PCM with private ALSA + dmix in five games. Preserve this opt-in compatibility backend, complete safe packaging and keep the silent default unchanged. Park Softvol; evaluate a separate PCM-to-libretro prototype using host-first feasibility gates. Native gain/mute, physical buttons, artifacts and codec limits remain open. See [audio evidence and gates](AUDIO_DMIX_BASELINE.md).
 2. **Gamepad / phone keypad mapping.** Validate D-pad, 0–9, *, #, left/right soft keys and hotkeys; keep per-game remaps separate from core options.
 3. **Performance and reliability.** Measure actual new game frames, audio overhead, input latency, CPU/memory use, extended runs and FAT32 integrity; do not mistake frontend refresh rate for game FPS.
 4. **Safe update of installed game profiles — [#11](https://github.com/Randoookami/rg35xx-freej2me/issues/11).** Existing no-overwrite additive installer only adds new entries. Determine the active `.opt` file precedence, then design backup-first targeted updates and rollback without touching current working TF2 settings.
