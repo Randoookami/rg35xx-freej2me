@@ -1,0 +1,27 @@
+name: PCM-02 Java to C transport
+on:
+  push:
+    branches: [experiment/pcm-audio-bridge-01]
+    paths:
+      - 'audio/pcm-bridge/transport/**'
+      - 'scripts/test-pcm02.py'
+      - '.github/workflows/pcm02.yml'
+  pull_request:
+    paths:
+      - 'audio/pcm-bridge/transport/**'
+      - 'scripts/test-pcm02.py'
+      - '.github/workflows/pcm02.yml'
+permissions:
+  contents: read
+jobs:
+  transport:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build and test real Java/C transport
+        run: python3 scripts/test-pcm02.py "$RUNNER_TEMP/pcm02"
