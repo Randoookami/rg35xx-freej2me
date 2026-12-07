@@ -1,0 +1,21 @@
+name: dmix host checks
+on:
+  push:
+    branches: [audio/dmix-baseline-v1]
+  pull_request:
+    paths:
+      - 'audio/**'
+      - 'scripts/**'
+      - 'tests/**'
+      - 'profiles/**'
+      - '.github/workflows/dmix-host.yml'
+permissions:
+  contents: read
+jobs:
+  offline-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run repository host tests
+        run: python3 -m unittest discover -s tests -v
