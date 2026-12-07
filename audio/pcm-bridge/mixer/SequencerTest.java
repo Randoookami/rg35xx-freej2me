@@ -19,6 +19,8 @@ public final class SequencerTest {
         return Math.sqrt(energy/(block.length/2.0));
     }
     public static void main(String[] args)throws Exception{
+        check(args.length==1 && ("release".equals(args[0]) || "hard".equals(args[0])),"mode");
+        final boolean hard="hard".equals(args[0]);
         Synthesizer synth=MidiSystem.getSynthesizer();
         Sequencer seq=MidiSystem.getSequencer(false);
         Map<String,Object> opts=new HashMap<>();
@@ -29,14 +31,18 @@ public final class SequencerTest {
             mixer.add(new PcmStreamSource(((AudioSynthesizer)synth).openStream(format,opts)),100);
             seq.open();
             try(Transmitter tx=seq.getTransmitter();Receiver rx=synth.getReceiver()){
-                final long[] eventStart = {System.nanoTime()};
+                final java.util.concurrent.atomic.AtomicLong eventStart=new java.util.concurrent.atomic.AtomicLong();
+                final java.util.concurrent.atomic.AtomicLong onNs=new java.util.concurrent.atomic.AtomicLong(-1), offNs=new java.util.concurrent.atomic.AtomicLong(-1);
                 tx.setReceiver(new Receiver(){
                     public void send(MidiMessage msg,long timestamp){
                         if(msg instanceof ShortMessage){
                             ShortMessage sm=(ShortMessage)msg;
                             int cmd=sm.getCommand();
-                            if((cmd==ShortMessage.NOTE_ON || cmd==ShortMessage.NOTE_OFF) && sm.getData1()==69)
-                                System.out.printf(Locale.ROOT,"PCM03_MIDI_EVENT cmd=%d velocity=%d wall_ms=%.2f timestamp=%d%n",cmd,sm.getData2(),(System.nanoTime()-eventStart[0])/1000000.0,timestamp);
+                            long elapsed=System.nanoTime()-eventStart.get();
+                            if(cmd==ShortMessage.NOTE_ON && sm.getData1()==69 && sm.getData2()>0) onNs.compareAndSet(-1,elapsed);
+                            if((hard && cmd==ShortMessage.CONTROL_CHANGE && sm.getData1()==120) || (!hard && cmd==ShortMessage.NOTE_OFF && sm.getData1()==69)) offNs.compareAndSet(-1,elapsed);
+                            if((cmd==ShortMessage.NOTE_ON || cmd==ShortMessage.NOTE_OFF) && sm.getData1()==69 || cmd==ShortMessage.CONTROL_CHANGE && sm.getData1()==120)
+                                System.out.printf(Locale.ROOT,"PCM03_MIDI_EVENT cmd=%d data1=%d data2=%d wall_ms=%.2f timestamp=%d%n",cmd,sm.getData1(),sm.getData2(),elapsed/1000000.0,timestamp);
                         }
                         rx.send(msg,timestamp);
                     }
@@ -48,17 +54,17 @@ public final class SequencerTest {
                 tr.add(new MidiEvent(tempo,0));
                 event(tr,ShortMessage.PROGRAM_CHANGE,0,0,0);
                 event(tr,ShortMessage.NOTE_ON,69,100,12);
-                event(tr,ShortMessage.NOTE_OFF,69,0,36);
-                event(tr,ShortMessage.CONTROL_CHANGE,120,0,36);
+                if(hard) event(tr,ShortMessage.CONTROL_CHANGE,120,0,36);
+                else event(tr,ShortMessage.NOTE_OFF,69,0,36);
                 MetaMessage end=new MetaMessage();end.setMessage(0x2f,new byte[0],0);
                 tr.add(new MidiEvent(end,72));
                 seq.setSequence(sequence);
                 for(int i=0;i<12;i++)mixer.render(block);
-                eventStart[0]=System.nanoTime();
+                eventStart.set(System.nanoTime());
                 seq.start();
-                long start=eventStart[0];
-                double pre=0,active=0,post=0;
-                int npre=0,nactive=0,npost=0,late=0;
+                long start=eventStart.get();
+                double pre=0,active=0,post=0,tail=0;
+                int npre=0,nactive=0,npost=0,ntail=0,late=0;
                 long maxRender=0;
                 for(int i=0;i<120;i++){
                     long deadline=start+i*1000000000L/60;
@@ -75,16 +81,22 @@ public final class SequencerTest {
                     if(ms>=30&&ms<150){pre=Math.max(pre,level);npre++;}
                     if(ms>=400&&ms<650){active=Math.max(active,level);nactive++;}
                     if(ms>=1000&&ms<1400){post=Math.max(post,level);npost++;}
+                    if(ms>=1600&&ms<1900){tail=Math.max(tail,level);ntail++;}
                 }
                 System.out.printf(Locale.ROOT,"PCM03_SEQUENCER pre=%.2f active=%.2f post=%.2f windows=%d/%d/%d late_blocks=%d max_render_ms=%.3f%n",pre,active,post,npre,nactive,npost,late,maxRender/1000000.0);
                 check(npre>=3&&nactive>=5&&npost>=5,"insufficient time window coverage");
-                check(pre<5&&active>100&&post<Math.max(5,active/100),"unexpected note timing");
+                double onMs=onNs.get()/1000000.0, offMs=offNs.get()/1000000.0;
+                System.out.printf(Locale.ROOT,"PCM03_STOP_MODE=%s on_ms=%.2f off_ms=%.2f tail_rms=%.2f tail_windows=%d%n",args[0],onMs,offMs,tail,ntail);
+                check(Math.abs(onMs-250)<50 && Math.abs(offMs-750)<50,"MIDI event timing");
+                check(pre<5 && active>100 && ntail>=5 && tail<Math.max(5,active/100),"onset or final silence");
+                if(hard) check(post<Math.max(5,active/100),"CC120 failed to silence");
+                else check(post<active*0.2 && tail<Math.max(5,post*0.1),"release did not decay");
                 check(!seq.isRunning(),"sequencer did not finish");
                 check(mixer.failures()==0,"mixer source failure");
 
             }finally{seq.close();}
         }finally{synth.close();}
         check(!seq.isOpen()&&!synth.isOpen(),"device close");
-        System.out.println("PCM03_SEQUENCER_GATE=PASS");
+        System.out.println("PCM03_SEQUENCER_GATE=PASS "+args[0]);
     }
 }
