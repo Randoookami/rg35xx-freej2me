@@ -4,6 +4,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$(realpath "$1")"
 OUT="$2"
+MODE="${3:-}"
+[[ -z "$MODE" || "$MODE" == baseline ]]
 mkdir "$OUT"
 OUT="$(realpath "$OUT")"
 NATIVE="$SRC/src/libretro"
@@ -38,4 +40,13 @@ cc -std=c99 -O2 -Wall -Wextra -Werror -I"$NATIVE" \
     "$ROOT/audio/pcm-bridge/integration/core_smoke.c" \
     "$CORE" -Wl,-rpath,"$NATIVE" -o "$OUT/core_smoke"
 # timeout signals the test process group, including its Java child.
-(cd "$OUT" && timeout --kill-after=5s 45s ./core_smoke "$OUT/system" "$OUT/saves" "$OUT/PcmSmoke.jar")
+set +e
+(cd "$OUT" && timeout --kill-after=5s 45s ./core_smoke "$OUT/system" "$OUT/saves" "$OUT/PcmSmoke.jar" ${MODE:+"$MODE"})
+rc=$?
+set -e
+LOG="$OUT/system/freej2me_system/FreeJ2ME.log"
+if [[ -f "$LOG" ]]; then
+    echo "=== FreeJ2ME log ($MODE) ==="
+    tail -n 150 "$LOG"
+fi
+exit "$rc"
