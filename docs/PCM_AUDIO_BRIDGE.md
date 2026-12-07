@@ -17,3 +17,7 @@ This probe is not a complete PCM bridge and does not establish audible output, g
 ## Real RetroArch output gate
 
 CI installs Ubuntu's RetroArch, starts a private PulseAudio daemon with one null sink and captures its monitor under Xvfb. Three isolated launches use 0 dB, -20 dB and mute via config. The probe logs executed frames on unload; the capture script checks actual frame count, stereo RMS, 441 Hz energy and gain ratio (0.075–0.135 around 0.1); mute must be effectively silent. The virtual output tests frontend processing, not analog speakers or physical buttons, and startup config rather than live key toggles. Capture and logs are retained as CI artifacts. No host device or existing config touched. A frontend initialization/capture failure is a failed gate, not a PCM result.
+
+## Scope freeze
+
+See [PCM04 qualification](PCM04_QUALIFICATION.md) for the approved priority shift from additional codecs to lifecycle, resource and ARM gates. The original stop rules and independent dmix fallback remain in force.
