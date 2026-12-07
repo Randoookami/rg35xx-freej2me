@@ -11,8 +11,10 @@ public final class PcmMixer implements AutoCloseable {
         /** Fill up to FRAMES; return number of frames, zero for silence. */
         int pull(short[] dst) throws IOException;
         void close() throws IOException;
+        default void afterRender() {}
     }
     private final Source[] sources = new Source[MAX_SOURCES];
+    private final int[] ownedBytes = new int[MAX_SOURCES];
     private final int[] gains = new int[MAX_SOURCES];
     private final short[] scratch = new short[SAMPLES];
     private final int[] sum = new int[SAMPLES];
@@ -51,9 +53,29 @@ public final class PcmMixer implements AutoCloseable {
                 || stereo.length > (MAX_CLIP_BYTES - clipBytes) / 2)
             throw new IllegalArgumentException("clip format or budget");
         Clip clip = new Clip(stereo.clone(), repeats);
-        clipBytes += stereo.length * 2;
+        ownedBytes[slot] = stereo.length * 2;
+        clipBytes += ownedBytes[slot];
         sources[slot] = clip; gains[slot] = g;
         return slot;
+    }
+    /** Transfer a decoded clip payload to a unique source identity, no extra copy. */
+    synchronized void attachOwned(Source s, int bytes) {
+        if (bytes <= 0 || bytes > MAX_CLIP_BYTES - clipBytes)
+            throw new IllegalArgumentException("clip budget");
+        int slot = add(s,100);
+        ownedBytes[slot] = bytes;
+        clipBytes += bytes;
+    }
+    synchronized void detachOwned(Source s) {
+        for (int i=0;i<sources.length;i++) if(sources[i]==s) { release(i); return; }
+    }
+    /** Called by the single render worker, after the block lock has been released. */
+    public void dispatchEvents() {
+        for (int i=0;i<sources.length;i++) {
+            Source s;
+            synchronized(this) { s=sources[i]; }
+            if(s!=null) s.afterRender();
+        }
     }
     public synchronized void setGain(int slot, int percent) { source(slot); gains[slot] = gain(percent); }
     public synchronized void pause(boolean value) { requireOpen(); paused = value; }
@@ -74,7 +96,8 @@ public final class PcmMixer implements AutoCloseable {
     private void release(int slot) {
         Source s = sources[slot];
         sources[slot] = null;
-        if (s instanceof Clip) clipBytes -= ((Clip)s).data.length * 2;
+        clipBytes -= ownedBytes[slot];
+        ownedBytes[slot] = 0;
         try { s.close(); } catch (IOException | RuntimeException ex) { failures++; }
     }
     public synchronized void remove(int slot) { source(slot); release(slot); }
