@@ -1,0 +1,21 @@
+#!/bin/sh
+CARD=/mnt/SDCARD
+BASE="$CARD/J2ME/audio-dmix-v1"
+ALSA="$CARD/J2ME/audio-diag-02/alsa"
+JRE="$CARD/J2ME/runtime/java8/jre"
+GLIBC="$CARD/J2ME/runtime/glibc/lib/arm-linux-gnueabihf"
+LOG="$BASE/logs/java-stderr.log"
+export LD_LIBRARY_PATH="$JRE/lib/aarch32/client:$JRE/lib/aarch32:$JRE/lib/aarch32/jli:$ALSA/lib:$GLIBC"
+export ALSA_CONFIG_DIR="$ALSA/share/alsa"
+export ALSA_CONFIG_PATH="$BASE/alsa-dmix-44100.conf"
+for F in "$JRE/bin/java" "$ALSA/lib/libasound.so.2" "$ALSA_CONFIG_PATH"; do
+    [ -f "$F" ] || { echo "MISSING: $F" >> "$LOG"; exit 3; }
+done
+printf '\n=== JAVA AUDIO TEST START ===\nLD_LIBRARY_PATH=%s\nALSA_CONFIG_PATH=%s\n' "$LD_LIBRARY_PATH" "$ALSA_CONFIG_PATH" >> "$LOG"
+if [ "$1" = "-jar" ] && [ "$#" -ge 3 ]; then
+    shift
+    ENCODING="$1"; shift
+    JAR="$1"; shift
+    set -- "$ENCODING" "-jar" "$JAR" "$@"
+fi
+exec "$JRE/bin/java" -Xms16m -Xmx96m -Djava.awt.headless=true -Dsun.java2d.fontpath="$JRE/lib/fonts" "$@" 2>> "$LOG"
