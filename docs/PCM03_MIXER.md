@@ -1,0 +1,9 @@
+# PCM03B — bounded pull mixer prototype
+
+Host-only independent component; no emulator or target deployment changes. One render block is 735 stereo frames, signed little-endian 16-bit at 44100 Hz. Up to eight sources, 4 MiB total owned decoded clip payload, preallocated 8820 bytes of mixer scratch/accumulation arrays, 2940-byte adapter buffer per stream, caller-owned output. Saturate after summing integer gains. Clips support finite/infinite repeats, seek, start/stop, gain, global pause and explicit removal. Stream adapter validates normalized format; no resampling or compressed decoding in this stage. Faulty sources are detached; no fallback to device sound. Explicit close releases owned sources.
+
+Limits are provisional design choices, not measured process RSS or a production allocation policy. Clip copies count only owned payload, not caller arrays or synthesizer memory. Fixed slots are internal handles, not safe public MMAPI player handles (stale slot reuse must be addressed by integration). Render and controls share a monitor; a slow stream can delay Java controls. Only use bounded pull producers; no device/network reads inside mixer. Gervill may allocate internally and its synthesis cost remains unmeasured. Do not execute Java render on C/video thread. Existing PCM transport deadline and stale-drop semantics remain unchanged.
+
+Tests: exact signed saturation, stereo gain, muted source progression, pause, finite loops, EOF zero padding, seek, slot/memory caps, failure isolation, normalized stream byte order, simultaneous actual Java 8 Gervill and synthetic PCM effect, independent mute. No actual WAV/MP3 files or MMAPI events yet. Gervill options match prior feasibility probe only. Integration must preserve player state, loop counts, stop/seek/end-of-media, gain and sound off, and verify resampling/format conversion and aggregate memory. No per-game fixes.
+
+Run via PCM03 bounded software mixer workflow on Java 8; no ALSA device required.
