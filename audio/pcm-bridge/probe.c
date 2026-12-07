@@ -2,13 +2,14 @@
 #include "libretro.h"
 #include <stdint.h>
 #include <string.h>
+#include <stdio.h>
 
 enum { RATE = 44100, FPS = 60, FRAMES = RATE / FPS, SIDE = 64 };
 static retro_environment_t env;
 static retro_video_refresh_t video;
 static retro_audio_sample_batch_t batch;
 static retro_input_poll_t poll_input;
-static unsigned phase;
+static unsigned phase, run_count;
 static bool loaded;
 static uint16_t pixels[SIDE * SIDE];
 
@@ -44,14 +45,19 @@ bool retro_load_game(const struct retro_game_info *info) {
     (void)info;
     loaded = env && env(RETRO_ENVIRONMENT_SET_PIXEL_FORMAT, &format);
     phase = 0;
+    run_count = 0;
     return loaded;
 }
-void retro_unload_game(void) { loaded = false; }
+void retro_unload_game(void) {
+    if (loaded) fprintf(stderr, "PCM01_RUN_COUNT=%u\n", run_count);
+    loaded = false;
+}
 void retro_reset(void) { phase = 0; }
 void retro_run(void) {
     int16_t pcm[FRAMES * 2];
     unsigned i;
     if (!loaded) return;
+    ++run_count;
     if (poll_input) poll_input();
     /* Exact 441 Hz integer triangle; -6000..6000, distinct L/R. */
     for (i = 0; i < FRAMES; ++i) {

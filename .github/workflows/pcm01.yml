@@ -23,3 +23,18 @@ jobs:
           persist-credentials: false
       - name: Build and exercise shared core with ABI harness
         run: sh scripts/test-pcm01.sh "$PWD/upstream" "$RUNNER_TEMP/pcm01"
+      # A real frontend and private virtual output; no hardware audio needed.
+      - name: Install desktop frontend and capture tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends retroarch pulseaudio pulseaudio-utils xvfb xauth libgl1-mesa-dri
+      - name: Measure RetroArch gain and mute
+        run: python3 scripts/test-pcm01-retroarch.py "$RUNNER_TEMP/pcm01/pcm01_libretro.so" "$RUNNER_TEMP/pcm01-capture"
+      - name: Preserve capture logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pcm01-retroarch-capture
+          path: ${{ runner.temp }}/pcm01-capture/
+          if-no-files-found: ignore
+          retention-days: 7
