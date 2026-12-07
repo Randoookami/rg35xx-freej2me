@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Host only; new disposable directories, original synthetic MIDlet.
+# Host only; new disposable directories, original MMAPI MIDI MIDlet.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$(realpath "$1")"
@@ -53,6 +53,6 @@ fi
 if [[ "$rc" == 0 ]]; then
     grep -q PCM03_MIDLET_STARTED "$OUT/run.log"
     grep -q PCM03_MIDLET_STOPPED_CLOSED "$OUT/run.log"
-    ! grep -q PCM03_MIDLET_ERROR "$OUT/run.log"
+    if grep -q PCM03_MIDLET_ERROR "$OUT/run.log"; then exit 1; fi
 fi
 exit "$rc"
