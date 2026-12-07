@@ -78,12 +78,12 @@ static void pair_test(void) {
 
 /* Test-only synchronization OUTSIDE the tick: wait until a full block is
  * readable so exact transport correctness is independent of CI scheduling. */
-static void await_block(int fd) {
+static void await_bytes(int fd, size_t needed) {
     const struct timespec delay = {0, 1000000};
     for (int i = 0; i < 5000; ++i) {
         int available = 0;
         CHECK(ioctl(fd, FIONREAD, &available) == 0);
-        if (available >= PCM02_BYTES) return;
+        if (available >= 0 && (size_t)available >= needed) return;
         nanosleep(&delay, NULL);
     }
     CHECK(0 && "Java block timeout");
@@ -100,7 +100,7 @@ static void java_test(int fd) {
     CHECK(pcm02_init(&p, fd));
     CHECK(!pcm02_tick(&p, out)); zero(out);
     for (int i = 0; i < 600; ++i) {
-        await_block(fd);
+        await_bytes(fd, PCM02_BYTES);
         CHECK(pcm02_tick(&p, out));
         verify_block(out, (uint64_t)i);
     }
@@ -123,7 +123,7 @@ static void java_test(int fd) {
            (unsigned long long)(p.silent - before));
     /* Finish the last in-flight response before closing to avoid RST. */
     if (p.pending) {
-        await_block(fd);
+        await_bytes(fd, PCM02_BYTES - p.used);
         uint8_t last[PCM02_BYTES];
         size_t used = p.used;
         while (used < PCM02_BYTES) {

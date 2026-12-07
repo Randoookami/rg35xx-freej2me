@@ -2,10 +2,18 @@ name: PCM bridge host ABI gate
 on:
   push:
     branches: [experiment/pcm-audio-bridge-01]
+    paths:
+      - 'audio/pcm-bridge/probe.c'
+      - 'audio/pcm-bridge/host_test.c'
+      - 'scripts/test-pcm01.sh'
+      - 'scripts/test-pcm01-retroarch.py'
+      - '.github/workflows/pcm01.yml'
   pull_request:
     paths:
-      - 'audio/pcm-bridge/**'
+      - 'audio/pcm-bridge/probe.c'
+      - 'audio/pcm-bridge/host_test.c'
       - 'scripts/test-pcm01.sh'
+      - 'scripts/test-pcm01-retroarch.py'
       - '.github/workflows/pcm01.yml'
 permissions:
   contents: read
