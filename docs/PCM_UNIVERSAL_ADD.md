@@ -1,5 +1,7 @@
 # PCM Universal: incremental game additions
 
+> **Historical experiment.** Superseded for current operation by [PCM11](PCM11_UNIVERSAL.md). Preserve the original evidence below; do not run these older installers or cleanup recipes on an installed PCM11 library.
+
 Use the existing PCM07 stable namespace. No new emulator, Java rebuild or
 changes to existing game profiles/saves. Host-only stage uses explicit local
 JAR inputs, checks ZIP CRC and manifest/class presence, and regenerates the
