@@ -1,5 +1,7 @@
 # First physical PCM10 failure
 
+> **Historical experiment.** Superseded for current operation by [PCM11](PCM11_UNIVERSAL.md). Preserve the original evidence below; do not run these older installers or cleanup recipes on an installed PCM11 library.
+
 82334eb installed 16/16 verified. Bounce, Bounce Tales, Sims: black screen then
 menu, generic protocol failure and frontend exit 0. Follow-up log has Java
 preferences creation, internal MIDlet loading, no explicit Java exception,
