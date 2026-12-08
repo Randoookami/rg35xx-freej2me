@@ -7,59 +7,45 @@ This project is **unofficial** and is not affiliated with the upstream emulator 
 **Full ChatGPT-assisted development project.** Project architecture, source-code modifications, troubleshooting, build workflows and documentation have been developed with substantial assistance from OpenAI ChatGPT. **[Randoookami](https://github.com/Randoookami)** owns the project, executes builds, performs hands-on RG35XX hardware testing, supplies technical feedback, and validates results. See [Development credits](docs/DEVELOPMENT_CREDITS.md) for the detailed roles and attribution.
 
 
-> **Status (2026-11-22): working hardware-tested proof of concept, not yet a plug-and-play release.** Six supplied JAR entries launch through the Universal Launcher with verified virtual phone resolutions (one Avatar-named JAR is a **photo demo**, not a playable Avatar game). The first two games have stronger gameplay, exit and RMS-save verification. Sound remains disabled in the tested baseline; audio, controls and long-session performance remain open.
+> **Status (2026-12-08): hardware-qualified PCM11 development package in draft [PR #14](https://github.com/Randoookami/rg35xx-freej2me/pull/14).** Eight original JAR entries have verified launch/normal exit logs; sound, physical volume control and per-game option persistence have been reported working. Eight further JARs were scanned (seven initially accepted; ampersand support added for the eighth); the tester subsequently reports good overall gameplay with input/keypad caveats and some demos. This is not exhaustive compatibility or a plug-and-play release. Main remains the earlier silent baseline until review/merge.
 
-## Verified on hardware
+## Verified configuration
 
-| Component | Verified configuration |
+| Component | Configuration |
 | --- | --- |
 | Device | Original Anbernic RG35XX, ARMv7 Cortex-A9 |
-| OS | Stock GarlicOS 1.4.9; Linux 3.10.37 |
-| Emulator | FreeJ2ME-Plus 1.53, upstream commit `52b25f75824d247c23e352625be45157bfe87620` |
-| Libretro core | ARM32 EABI5 soft-float/uClibc, output converted to RGB565 |
-| Java process | Azul Zulu OpenJDK 8u512, ARM hard-float, with separate Debian 11 glibc 2.31 |
-| Storage | TF1: untouched GarlicOS; TF2: FAT32, runtime, scripts, game files, logs and saves |
-| Bounce | Playable; observed phone resolution **128×128** |
-| Diamond Rush | Playable intro; observed phone resolution **176×208** |
+| OS | GarlicOS 1.4.9; Linux 3.10.37 |
+| Emulator | FreeJ2ME-Plus 1.53, upstream `52b25f75824d247c23e352625be45157bfe87620` |
+| Native core | ARM32 EABI5 soft-float/uClibc; paired direct RGB565LE video |
+| Java | Azul Zulu OpenJDK 8u512 ARMHF, private Debian 11 glibc 2.31 |
+| Audio | Software Gervill MIDI, PCM WAV and tested IMA; S16LE stereo 44100 Hz through libretro |
+| Storage | TF2-only runtime, per-game options, launcher, RMS; stock TF1 firmware retained |
+| Current namespace | `J2ME/pcm11-universal-v1`; `Roms/JAVA`; `Roms/PORTS/J2ME_PCM11_*.sh` |
 
-The initial two games were tested with **Virtual Phone Sound: Off** and **LCD Backlight Color: Disabled**; generated additional profiles also default to these settings. These resolutions describe specific supplied JAR variants, not every release of each game. FPS has **not** been objectively benchmarked.
+## Start here
 
-## How it works
+- [PCM11 user/developer guide](docs/PCM11_UNIVERSAL.md) — accepted binary hashes, layout, migration, safe library expansion, controls and recovery boundaries.
+- [Compatibility report](docs/COMPATIBILITY.md) — variant-specific evidence; demos are not full games.
+- [Roadmap](docs/ROADMAP.md) — remaining release gates.
+- [Build notes](docs/BUILD.md) and [architecture](docs/ARCHITECTURE.md) — ABI split, historical recipe and current build provenance.
 
-```text
-GarlicOS 1.4.9 / RetroArch (TF1; not modified)
-    |
-    +-- FreeJ2ME-Plus libretro core (ARM32/uClibc, RGB565; TF2)
-           |
-           +-- Java wrapper + FreeJ2ME-Plus libretro JAR (TF2)
-                   |
-                   +-- Zulu Java 8 ARMHF + private glibc loader (TF2)
-                           |
-                           +-- user-supplied J2ME game .jar
-```
+For an already verified PCM11 installation, copy legal game JARs to TF2 `Roms/JAVA`, then run `scripts/pcm11-library.py` from WSL using Windows ADB and the accepted local stage. The default scan is read-only; explicit apply adds only missing profiles and shortcuts. No rebuild for each game. See the guide for commands. This is not a fresh-card installer.
 
 ## Known limitations
 
-- **Audio is off** for current successful tests. A MIDI-path exception was observed with sound enabled, alongside failed gameplay progression in Bounce.
-- **Game-menu exit:** the optional Java + native `0xFD` handshake was tested successfully in Bounce and Diamond Rush, returning directly to GarlicOS with `load_dummy_on_core_shutdown = "false"` in the TF2-only RetroArch configuration. The older launchers still use the original exit behavior; the modified JAR and core must be installed as a pair.
-- **Per-game resolution and display aspect:** automatic profiles work for Bounce (128×128), Diamond Rush (176×208), Bounce Tales (240×320), Tower Bloxx (240×320), The Sims Bowling (360×360) and the Avatar-named photo demo (240×320). The specific Sims 360×360 setting persists after a full console reboot. The GarlicOS/Dingux frontend needs `video_dingux_ipu_keep_aspect = "true"` in each launcher config; `video_force_aspect` alone was insufficient. Broader JAR compatibility remains untested.
-- **In-game save persistence** was verified for Bounce and Diamond Rush across launches and a console reboot. **Libretro save states are not supported**, so the GarlicOS `Recent` menu displays its built-in unsupported-save-state message. Its `X` history-removal behavior is also under investigation.
-- **Universal J2ME Launcher:** one shared POSIX-shell dispatcher plus generated PORTS shortcuts works for all six tested JAR entries. The additive installer from merged [PR #10](https://github.com/Randoookami/rg35xx-freej2me/pull/10) installs new profiles only (8/8 WSL host tests reported PASS); it deliberately **cannot update existing files**. All four additional entries return to GarlicOS. Broader gameplay, new-game RMS persistence and audio remain unverified. Updating existing profiles safely is tracked in [#11](https://github.com/Randoookami/rg35xx-freej2me/issues/11).
-- **Gamepad mapping** and performance tuning need further validation.
-- **TF2 FAT32 integrity** should be monitored: filesystem corruption was encountered during development; its cause has not been established.
-- No supported installer or tested downloadable release bundle is available yet.
+- Initial 240×320 profile is a fallback, not detected resolution. Adjust each variant in RetroArch; 60 FPS is a limit, not measured game FPS.
+- Phone numeric keys, soft keys and text entry may need individual settings; frontend remap persistence is separate from verified core-option persistence.
+- MIDI/WAV audio and normal exit work in tested cases; broader codec, prolonged gameplay and abnormal exit compatibility remain open.
+- RMS works in historical reboot tests for Bounce and Diamond Rush; PCM11 migrated and preserves RMS files, but not all new games have verified progress persistence. Libretro savestates are not supported.
+- One shared Java stderr capture contains a ZIP-name `MALFORMED` exception without an identified game/session. No reproducible functional failure established.
+- TF2 FAT32 integrity, clean-card installation, full restoration, measured ARM resource use and distribution licensing remain release gates.
+- The current library manager requires WSL/ADB; Unicode filenames, persistent catalog and autonomous console scan remain unimplemented.
 
-## Source, builds, and installation
+## Historical development
 
-- [Build notes](docs/BUILD.md) — source pin and native cross-build recipe.
-- [Hardware architecture](docs/ARCHITECTURE.md) — how two ABIs and two C libraries coexist.
-- [Compatibility report](docs/COMPATIBILITY.md) — observed game results.
-- [Known issues and roadmap](docs/ROADMAP.md).
-- [MIDlet exit integration and hardware test results](docs/MIDLET_EXIT_EXPERIMENT.md).
-- [Per-game profiles and aspect test results](docs/GAME_PROFILES_EXPERIMENT.md).
-- [Universal J2ME Launcher and hardware testing](docs/UNIVERSAL_LAUNCHER_EXPERIMENT.md).
-- [Development credits and AI assistance](docs/DEVELOPMENT_CREDITS.md).
-- [Third-party software and redistribution](docs/THIRD_PARTY.md).
+- [MIDlet exit](docs/MIDLET_EXIT_EXPERIMENT.md), [game profiles/aspect](docs/GAME_PROFILES_EXPERIMENT.md), [Universal Launcher](docs/UNIVERSAL_LAUNCHER_EXPERIMENT.md) — earlier silent-baseline experiments.
+- [PCM audio bridge](docs/PCM_AUDIO_BRIDGE.md), [PCM06 WAV](docs/PCM06_WAV.md), [PCM10 startup probe](docs/PCM10_STARTUP_PROBE.md) — development evidence.
+- [Development credits](docs/DEVELOPMENT_CREDITS.md) and [third-party software](docs/THIRD_PARTY.md).
 
 This repository tracks **RG35XX-specific patches and integration materials** rather than copying an entire upstream checkout. Get the unmodified emulator from the [upstream repository](https://github.com/TASEmulators/freej2me-plus) at the pinned commit.
 
