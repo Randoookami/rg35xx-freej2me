@@ -1,0 +1,49 @@
+name: PCM09 local Java build preflight
+on:
+  push:
+    branches: [experiment/pcm-audio-bridge-01]
+    paths:
+      - 'scripts/build-pcm09-java.sh'
+      - 'scripts/check-pcm09-source-delta.py'
+      - 'scripts/verify-pcm09-java.py'
+      - '.github/workflows/pcm09-build-preflight.yml'
+  pull_request:
+    paths:
+      - 'scripts/build-pcm09-java.sh'
+      - 'scripts/check-pcm09-source-delta.py'
+      - 'scripts/verify-pcm09-java.py'
+      - '.github/workflows/pcm09-build-preflight.yml'
+permissions:
+  contents: read
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          repository: TASEmulators/freej2me-plus
+          ref: 52b25f75824d247c23e352625be45157bfe87620
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+      - name: Validate source and shell syntax
+        run: |
+          bash -n scripts/build-pcm09-java.sh
+          python3 -m py_compile scripts/check-pcm09-source-delta.py scripts/verify-pcm09-java.py
+          T="$RUNNER_TEMP/pcm09-build"
+          mkdir -p "$T/overlay"
+          git archive 2b2f307336eb08ef3006e8dd06d782852439cc3d | tar -x -C "$T/overlay"
+          python3 "$T/overlay/scripts/apply-pcm03-ima.py" "$PWD/upstream" "$T/reference"
+          python3 "$T/overlay/scripts/apply-pcm04-lifecycle.py" "$T/reference"
+          python3 scripts/apply-pcm09-pause-probe.py "$PWD/upstream" "$T/candidate"
+          python3 scripts/check-pcm09-source-delta.py "$T/reference/src" "$T/candidate/src"
+          cmp "$T/reference/build.xml" "$T/candidate/build.xml"
+          printf '\n// unexpected\n' >> "$T/candidate/src/org/recompile/mobile/Mobile.java"
+          if python3 scripts/check-pcm09-source-delta.py "$T/reference/src" "$T/candidate/src"; then exit 1; fi
+          echo PCM09_DELTA_NEGATIVE_GATE=PASS

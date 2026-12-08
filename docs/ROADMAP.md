@@ -1,5 +1,38 @@
 # Roadmap / known issues
 
+## Current development baseline (2026-12-08)
+
+PCM11 on the original RG35XX / GarlicOS 1.4.9 is accepted for ongoing development in draft PR #14; main remains the historical baseline. See [PCM11 guide](PCM11_UNIVERSAL.md) and [compatibility](COMPATIBILITY.md) for exact evidence and limitations.
+
+| Gate | Status |
+| --- | --- |
+| PCM11.1 accepted artifacts and independent snapshot | PASS |
+| PCM11.2 universal stage | PASS, eight games / 85 files |
+| PCM11.3 verified deployment | PASS |
+| PCM11.4 initial hardware qualification | PASS, eight launch/exit logs, user-confirmed settings persistence |
+| PCM11.5 backup and shortcut archival | PASS, 14 archived / eight retained |
+| PCM11.6 incremental library | Host CI and physical dry run PASS; subsequent positive group feedback, install/readback and repeat scan log outstanding |
+| PCM11.7 documentation/release | Documentation update underway; no release yet |
+
+Audio issue [#3](https://github.com/Randoookami/rg35xx-freej2me/issues/3) has an accepted development solution (PCM06 software audio preserved through PCM11), not exhaustive codec compatibility or merged resolution. PCM08/09 diagnostics did not justify further tuning; PCM10 direct RGB565LE and startup budget are accepted. Freeze the pair unless a reproducible cross-game defect warrants a separate experiment.
+
+## Priorities
+
+1. **Library qualification:** collect per-title launch, full/demo identity, gameplay, audio, exit and RMS persistence; verify expanded-library installation/readback and repeat scan with no additions. Prefer profiles to per-game source patches.
+2. **Controls and text entry:** verify D-pad, numeric keypad, *, #, soft keys and name input. Separate core options from frontend remaps; current launcher disables auto remaps/overrides, so do not assume remap persistence. Establish a TF2-only approach if required.
+3. **Library usability:** persistent SHA-256 catalog, interruption-safe recovery, broader safe filenames, optional on-console scanner. Current WSL/ADB tool already adds profiles without replacing existing settings.
+4. **Release and recovery:** clean-card install and restore, provenance/licensing for runtime dependencies, pinned build and documented upgrade path. No bundled commercial games/private saves. Keep main unchanged until review.
+5. **Performance and reliability:** measure sustained ARM frame rates, audio underruns, latency, CPU/RSS and repeated lifecycle; subjective improvements and host benchmarks do not replace hardware metrics. Monitor FAT32 integrity.
+6. **Other open issues:** [#11](https://github.com/Randoookami/rg35xx-freej2me/issues/11) safe profile updates beyond ordinary RetroArch options; [#5](https://github.com/Randoookami/rg35xx-freej2me/issues/5) GarlicOS Recent/history and unsupported savestates. Investigate unattributed ZIP-name MALFORMED only with reproducible impact.
+
+## Safety
+
+Preserve accepted binary pair, user settings, RMS, TF1 and rollback copies. Use additive dry runs and hash verification; do not reapply one-time migration/archive tools to a completed install. No per-game emulator changes merely to fit a specific JAR.
+
+---
+
+## Historical roadmap (2026-11-22; superseded priorities)
+
 ## Hardware-verified baseline (2026-11-22)
 
 - Target: **original RG35XX**, GarlicOS 1.4.9, TF1 left unchanged; J2ME runtime, launcher scripts and user-provided ROMs on FAT32 TF2.

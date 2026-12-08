@@ -1,0 +1,27 @@
+name: PCM09 paired device package
+on:
+  push:
+    branches: [experiment/pcm-audio-bridge-01]
+    paths:
+      - 'scripts/pcm09-device.py'
+      - 'scripts/pcm08-device.py'
+      - 'tests/test_pcm09_device.py'
+      - '.github/workflows/pcm09-device.yml'
+  pull_request:
+    paths:
+      - 'scripts/pcm09-device.py'
+      - 'scripts/pcm08-device.py'
+      - 'tests/test_pcm09_device.py'
+      - '.github/workflows/pcm09-device.yml'
+permissions:
+  contents: read
+jobs:
+  fake-adb:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Regression and paired installation
+        run: |
+          python3 -m unittest discover -s tests -p 'test_pcm07*.py' -v
+          python3 -m unittest discover -s tests -p 'test_pcm08_device.py' -v
+          python3 -m unittest discover -s tests -p 'test_pcm09_device.py' -v

@@ -1,0 +1,72 @@
+name: PCM06 WAV lifecycle differential
+on:
+  push:
+    branches: [experiment/pcm-audio-bridge-01]
+    paths:
+      - 'audio/pcm-bridge/mixer/**'
+      - 'audio/pcm-bridge/ima-integration/**'
+      - 'audio/pcm-bridge/qualification/Pcm06Regression.java'
+      - 'scripts/apply-pcm03-ima.py'
+      - 'scripts/apply-pcm06-wav-lifecycle.py'
+      - '.github/workflows/pcm06-wav.yml'
+  pull_request:
+    paths:
+      - 'audio/pcm-bridge/mixer/**'
+      - 'audio/pcm-bridge/ima-integration/**'
+      - 'audio/pcm-bridge/qualification/Pcm06Regression.java'
+      - 'scripts/apply-pcm03-ima.py'
+      - 'scripts/apply-pcm06-wav-lifecycle.py'
+      - '.github/workflows/pcm06-wav.yml'
+permissions:
+  contents: read
+jobs:
+  differential:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          repository: TASEmulators/freej2me-plus
+          ref: 52b25f75824d247c23e352625be45157bfe87620
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+      - name: Install Ant
+        run: sudo apt-get -o Acquire::Retries=3 update && sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends ant
+      - name: Build baseline and candidate Java 8 JARs
+        run: |
+          set -e
+          git worktree add --detach "$RUNNER_TEMP/pcm06-baseline-port" 3088d3fdcc4edd735813640d079bec6e7f451e0c
+          python3 "$RUNNER_TEMP/pcm06-baseline-port/scripts/apply-pcm03-ima.py" "$PWD/upstream" "$RUNNER_TEMP/pcm06-baseline"
+          python3 scripts/apply-pcm03-ima.py "$PWD/upstream" "$RUNNER_TEMP/pcm06-candidate"
+          for mode in baseline candidate; do
+            (cd "$RUNNER_TEMP/pcm06-$mode" && ant -Dsource.version=1.8 -Dtarget.version=1.8 jar-libretro)
+          done
+      - name: Prove old defects and corrected behavior with the same synthetic test
+        run: |
+          set -euo pipefail
+          for mode in baseline candidate; do
+            WORK="$RUNNER_TEMP/pcm06-test-$mode"
+            mkdir "$WORK"
+            JAR="$RUNNER_TEMP/pcm06-$mode/build/freej2me_plus-lr.jar"
+            javac -source 8 -target 8 -cp "$JAR" -d "$WORK" audio/pcm-bridge/qualification/Pcm06Regression.java
+            (cd "$WORK"; FREEJ2ME_PCM03_MODE=mixed FREEJ2ME_PCM02_PORT=1 FREEJ2ME_PCM02_TOKEN=00000000000000000000000000000000 timeout 45s java -Xms16m -Xmx96m -Djava.awt.headless=true -cp "$JAR:$WORK" Pcm06Regression "$mode") 2>&1 | tee "$WORK/run.log"
+          done
+          grep -x PCM06_BASELINE_REPRODUCTION=PASS "$RUNNER_TEMP/pcm06-test-baseline/run.log"
+          grep -x PCM06_REGRESSION_GATE=PASS "$RUNNER_TEMP/pcm06-test-candidate/run.log"
+      - name: Preserve evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pcm06-differential
+          path: |
+            ${{ runner.temp }}/pcm06-test-baseline/run.log
+            ${{ runner.temp }}/pcm06-test-candidate/run.log
+          if-no-files-found: ignore
+          retention-days: 7

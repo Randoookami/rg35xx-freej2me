@@ -1,0 +1,63 @@
+name: PCM08 native audio diagnostics
+on:
+  push:
+    branches: [experiment/pcm-audio-bridge-01]
+    paths:
+      - 'audio/pcm-bridge/diagnostics/**'
+      - 'scripts/apply-pcm08-diagnostics.py'
+      - 'scripts/check-pcm08-summary.py'
+      - '.github/workflows/pcm08-diagnostics.yml'
+  pull_request:
+    paths:
+      - 'audio/pcm-bridge/diagnostics/**'
+      - 'scripts/apply-pcm08-diagnostics.py'
+      - 'scripts/check-pcm08-summary.py'
+      - '.github/workflows/pcm08-diagnostics.yml'
+permissions:
+  contents: read
+jobs:
+  diagnostics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: TASEmulators/freej2me-plus
+          ref: 52b25f75824d247c23e352625be45157bfe87620
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+      - name: Install Ant
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ant
+      - name: Apply diagnostic overlay and unit-test counters
+        run: |
+          SRC="$RUNNER_TEMP/pcm08"
+          python3 scripts/apply-pcm08-diagnostics.py "$PWD/upstream" "$SRC"
+          N="$SRC/src/libretro"
+          cc -std=c99 -O2 -Wall -Wextra -Werror -I"$N" \
+            audio/pcm-bridge/diagnostics/pcm08_diag_test.c \
+            "$N/pcm08_diag.c" "$N/pcm02_session.c" "$N/pcm02_transport.c" -o "$RUNNER_TEMP/pcm08-unit"
+          "$RUNNER_TEMP/pcm08-unit" 2>&1 | tee "$RUNNER_TEMP/pcm08-unit.log"
+          python3 scripts/check-pcm08-summary.py "$RUNNER_TEMP/pcm08-unit.log" --unit
+      - name: Build real mixed MMAPI core and JAR
+        run: |
+          SRC="$RUNNER_TEMP/pcm08"
+          make -C "$SRC/src/libretro" -j2 platform=unix
+          (cd "$SRC" && ant -Dsource.version=1.8 -Dtarget.version=1.8 jar-libretro)
+      - name: Mixed sound regression and summary validation
+        run: |
+          bash scripts/test-pcm03-wav.sh "$RUNNER_TEMP/pcm08" "$RUNNER_TEMP/pcm08-mixed"
+          python3 scripts/check-pcm08-summary.py "$RUNNER_TEMP/pcm08-mixed/run.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pcm08-host-logs
+          path: |
+            ${{ runner.temp }}/pcm08-unit.log
+            ${{ runner.temp }}/pcm08-mixed/run.log
+          if-no-files-found: ignore
+          retention-days: 7

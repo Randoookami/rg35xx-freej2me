@@ -1,5 +1,47 @@
 # Tested games / compatibility
 
+## PCM11 hardware observations (2026-12-08)
+
+Original RG35XX / GarlicOS 1.4.9, accepted PCM11 core/JAR pair; see [PCM11 guide](PCM11_UNIVERSAL.md) for hashes. Results apply to specific user-supplied variants, not all releases. Initial eight logs confirm first frame and normal exit (code 0), with sound enabled and FPS limit 60.
+
+| JAR entry | Configured phone size | First frame read (ms) | Evidence |
+| --- | --- | ---: | --- |
+| Bounce | 128×128 | 1095 | Playable, user reports audio/volume/exit working |
+| Bounce Tales | 240×320 | 703 | Playable, user reports smoother operation |
+| Diamond Rush | 176×208 | 1278 | Playable, effects restored in PCM06; PCM11 normal exit |
+| James Camerons Avatar | 240×320 | 1073 | Photo demo only |
+| The Sims Bowling | 360×360 | 1174 | Playable, confirmed variant resolution |
+| Tower Bloxx | 240×320 | 2048 | Launch/normal exit and positive gameplay report |
+| Doodle Jump | 240×320 | 1823 | Launch/normal exit and positive overall report |
+| Gravity Defied | 240×320 | 642 | Launch/normal exit and positive overall report |
+
+All eight RGB565LE frames had exactly width × height × 2 payload bytes. First frame timings are read latency, not total launch time or gameplay FPS. The tester confirms game-specific settings persist across console reboot. Earlier RMS reboot verification for Bounce and Diamond Rush is retained below; PCM11 backup shows active RMS files but is not a new full progress-persistence test.
+
+### Expanded library (PCM11.6)
+
+Physical read-only scan saw 8 registered games / 16 JARs. Seven new archives passed structural checks; Tom & Jerry was initially skipped because of an ampersand in its filename. The follow-up software revision supports ampersands and passes host tests. The tester subsequently reports that the games work well overall, with some name entry / phone-keypad issues adjustable per game, and some entries being demos. Exact per-title findings, install/readback log, final registered count, full-game identity and sustained progress have not yet been independently recorded. Do not mark every title fully compatible from this group report.
+
+| New JAR entry | Scan result | Hardware status |
+| --- | --- | --- |
+| Asphalt6 | Candidate | Group report only |
+| BowlingX | Candidate | Group report only; individual result needs clarification |
+| Brain Champ | Candidate | Group report only |
+| Edge | Candidate | Group report only |
+| Gish | Candidate | Group report only |
+| Mind games 2 | Candidate | Group report only |
+| Stolen in 60 Seconds | Candidate | Group report only |
+| Tom & Jerry | Initially filename SKIP; support added | Group report only; registration and archive check not logged |
+
+New profiles default to 240×320, not proven native resolutions. Text entry, phone key mapping, actual gameplay and demo/full status need variant-specific checks. The shared Java stderr ZIP-name MALFORMED exception remains unattributed; no reproducible gameplay failure from it has been established.
+
+### Recommended compatibility record
+
+Record JAR variant/edition, configured resolution and rotation, startup, display, keypad/soft keys/text entry, sound/music/effects, normal exit, progression and RMS after reboot. Use separate statuses: structural scan, launch, playable, partial, fails, demo, not tested. Keep sanitized logs locally; never upload commercial JARs or private saves.
+
+---
+
+## Historical silent-baseline evidence (2026-11-22)
+
 These are **observations on one original RG35XX**, not performance guarantees or redistribution permissions. Different editions of a game may require different settings.
 
 | Game | Result | Tested FreeJ2ME phone resolution | Notes |

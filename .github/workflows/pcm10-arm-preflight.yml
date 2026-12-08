@@ -1,0 +1,70 @@
+name: PCM10 paired ARM build preflight
+on:
+  push:
+    branches: [experiment/pcm-audio-bridge-01]
+    paths: ['scripts/build-pcm10-arm.sh','scripts/verify-pcm10-arm.py','.github/workflows/pcm10-arm-preflight.yml']
+  pull_request:
+    paths: ['scripts/build-pcm10-arm.sh','scripts/verify-pcm10-arm.py','.github/workflows/pcm10-arm-preflight.yml']
+permissions:
+  contents: read
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          repository: TASEmulators/freej2me-plus
+          ref: 52b25f75824d247c23e352625be45157bfe87620
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+      - name: Reconstruct and compare sources
+        run: |
+          bash -n scripts/build-pcm10-arm.sh
+          python3 -m py_compile scripts/verify-pcm10-arm.py
+          T="$RUNNER_TEMP/pcm10-preflight"
+          mkdir -p "$T/native-overlay" "$T/java-overlay"
+          git archive e4b760bc216d8beb5c7acd0c618233ece9094a0f | tar -x -C "$T/native-overlay"
+          git archive 2b2f307336eb08ef3006e8dd06d782852439cc3d | tar -x -C "$T/java-overlay"
+          for KIND in native java; do
+            python3 "$T/$KIND-overlay/scripts/apply-pcm03-ima.py" "$PWD/upstream" "$T/$KIND-reference"
+            python3 "$T/$KIND-overlay/scripts/apply-pcm04-lifecycle.py" "$T/$KIND-reference"
+          done
+          python3 scripts/apply-pcm10-video.py "$PWD/upstream" "$T/candidate"
+          python3 scripts/check-pcm10-source-delta.py "$T/native-reference" "$T/java-reference" "$T/candidate"
+      - name: Host C-only link and Java8 artifacts
+        run: |
+          T="$RUNNER_TEMP/pcm10-preflight"
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends ant
+          for SRC in "$T/java-reference" "$T/candidate"; do
+            (cd "$SRC" && ant -Dsource.version=1.8 -Dtarget.version=1.8 jar-libretro)
+          done
+          for SRC in "$T/native-reference" "$T/candidate"; do
+            make -C "$SRC/src/libretro" -j2 platform=unix CC=gcc CXX=gcc AR=ar LDFLAGS='-Wl,--as-needed -static-libgcc -lm'
+          done
+          if readelf -d "$T/candidate/src/libretro/freej2me_plus_libretro.so" | grep -E 'NEEDED.*(libstdc\+\+|libgcc_s)'; then exit 1; fi
+          python3 - "$T" <<'PY'
+          import importlib.util,sys
+          from pathlib import Path
+          t=Path(sys.argv[1])
+          spec=importlib.util.spec_from_file_location("verify",Path("scripts/verify-pcm10-arm.py"))
+          m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
+          m.core_delta(t/"native-reference/src/libretro/freej2me_plus_libretro.so",t/"candidate/src/libretro/freej2me_plus_libretro.so",False)
+          m.java_delta(t/"java-reference/build/freej2me_plus-lr.jar",t/"candidate/build/freej2me_plus-lr.jar")
+          PY
+          echo PCM10_HOST_LINK_GATE=PASS
+      - name: PCM06 regression with the new Java artifact
+        run: |
+          T="$RUNNER_TEMP/pcm10-preflight"
+          JAR="$T/candidate/build/freej2me_plus-lr.jar"
+          mkdir "$T/test"
+          javac -source 8 -target 8 -cp "$JAR" -d "$T/test" audio/pcm-bridge/qualification/Pcm06Regression.java
+          cd "$T/test"
+          FREEJ2ME_PCM03_MODE=mixed FREEJ2ME_PCM02_PORT=1 FREEJ2ME_PCM02_TOKEN=00000000000000000000000000000000 timeout 45s java -Xms16m -Xmx96m -Djava.awt.headless=true -cp "$JAR:$T/test" Pcm06Regression candidate

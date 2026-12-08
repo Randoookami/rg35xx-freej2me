@@ -1,0 +1,26 @@
+name: PCM11 universal packaging
+on:
+  push:
+    branches: [experiment/pcm-audio-bridge-01]
+    paths:
+      - 'scripts/pcm11-*.py'
+      - 'tests/test_pcm11_*.py'
+      - '.github/workflows/pcm11-universal.yml'
+  pull_request:
+    paths:
+      - 'scripts/pcm11-*.py'
+      - 'tests/test_pcm11_*.py'
+      - '.github/workflows/pcm11-universal.yml'
+permissions:
+  contents: read
+jobs:
+  universal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: PCM11 preflight and universal tests
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tests -p 'test_pcm11_*.py' -v
+          echo PCM11_UNIVERSAL_TEST_GATE=PASS

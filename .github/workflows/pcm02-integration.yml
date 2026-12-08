@@ -1,0 +1,80 @@
+name: PCM02 actual FreeJ2ME integration build
+on:
+  push:
+    branches: [experiment/pcm-audio-bridge-01]
+    paths:
+      - 'audio/pcm-bridge/integration/**'
+      - 'audio/pcm-bridge/transport/**'
+      - 'scripts/apply-pcm02-integration.py'
+      - '.github/workflows/pcm02-integration.yml'
+  pull_request:
+    paths:
+      - 'audio/pcm-bridge/integration/**'
+      - 'audio/pcm-bridge/transport/**'
+      - 'scripts/apply-pcm02-integration.py'
+      - '.github/workflows/pcm02-integration.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: TASEmulators/freej2me-plus
+          ref: 52b25f75824d247c23e352625be45157bfe87620
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+      - name: Install build dependencies
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ant
+      - name: Patch a separate checkout
+        run: python3 scripts/apply-pcm02-integration.py "$PWD/upstream" "$RUNNER_TEMP/pcm02-integrated"
+      - name: Compile patched native core and Java JAR
+        run: |
+          SRC="$RUNNER_TEMP/pcm02-integrated"
+          make -C "$SRC/src/libretro" -j2 platform=unix
+          (cd "$SRC" && ant -Dsource.version=1.8 -Dtarget.version=1.8 jar-libretro)
+          test -s "$SRC/src/libretro/freej2me_plus_libretro.so"
+          test -s "$SRC/build/freej2me_plus-lr.jar"
+          echo PCM02_INTEGRATED_BUILD_GATE=PASS
+      - name: Exercise authenticated session against the actual compiled Java worker
+        run: |
+          SRC="$RUNNER_TEMP/pcm02-integrated"
+          TEST="$RUNNER_TEMP/pcm02-session"
+          mkdir "$TEST"
+          javac -source 8 -target 8 -cp "$SRC/build/freej2me_plus-lr.jar" -d "$TEST" audio/pcm-bridge/integration/Pcm02SessionWorkerTest.java
+          cc -std=c99 -O2 -Wall -Wextra -Werror -I"$SRC/src/libretro" \
+            "$SRC/src/libretro/pcm02_session.c" "$SRC/src/libretro/pcm02_transport.c" \
+            audio/pcm-bridge/integration/session_test.c -o "$TEST/session_test"
+          timeout 20s "$TEST/session_test" "$SRC/build/freej2me_plus-lr.jar:$TEST"
+      - name: Compare baseline and actual core with the same synthetic MIDlet
+        run: |
+          BASE="$RUNNER_TEMP/pcm02-baseline"
+          git clone --local --no-hardlinks --quiet "$PWD/upstream" "$BASE"
+          git -C "$BASE" checkout --detach --quiet 52b25f75824d247c23e352625be45157bfe87620
+          python3 scripts/apply-midlet-exit-experiment.py "$BASE"
+          patch --batch -d "$BASE" -p1 < patches/0001-rg35xx-rgb565.patch
+          make -C "$BASE/src/libretro" -j2 platform=unix
+          (cd "$BASE" && ant -Dsource.version=1.8 -Dtarget.version=1.8 jar-libretro)
+          baseline=0
+          bridge=0
+          bash scripts/test-pcm02-core.sh "$BASE" "$RUNNER_TEMP/pcm02-baseline-smoke" baseline || baseline=$?
+          bash scripts/test-pcm02-core.sh "$RUNNER_TEMP/pcm02-integrated" "$RUNNER_TEMP/pcm02-core-smoke" || bridge=$?
+          echo "PCM02_DIFFERENTIAL baseline=$baseline bridge=$bridge"
+          test "$baseline" = 0 && test "$bridge" = 0
+      - name: Preserve smoke emulator logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pcm02-core-smoke-logs
+          path: |
+            ${{ runner.temp }}/pcm02-baseline-smoke/system/freej2me_system/FreeJ2ME.log
+            ${{ runner.temp }}/pcm02-core-smoke/system/freej2me_system/FreeJ2ME.log
+          if-no-files-found: ignore
+          retention-days: 7

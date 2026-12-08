@@ -1,0 +1,77 @@
+name: PCM09 shared frontend pause probe
+on:
+  push:
+    branches: [experiment/pcm-audio-bridge-01]
+    paths:
+      - 'scripts/apply-pcm09-pause-probe.py'
+      - 'audio/pcm-bridge/pause-probe/**'
+      - '.github/workflows/pcm09-pause-probe.yml'
+  pull_request:
+    paths:
+      - 'scripts/apply-pcm09-pause-probe.py'
+      - 'audio/pcm-bridge/pause-probe/**'
+      - '.github/workflows/pcm09-pause-probe.yml'
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          repository: TASEmulators/freej2me-plus
+          ref: 52b25f75824d247c23e352625be45157bfe87620
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+      - name: Install Ant
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ant
+      - name: Reconstruct accepted Java and check exact source delta
+        run: |
+          T="$RUNNER_TEMP/pcm09"
+          mkdir -p "$T/overlay"
+          git archive 2b2f307336eb08ef3006e8dd06d782852439cc3d | tar -x -C "$T/overlay"
+          python3 "$T/overlay/scripts/apply-pcm03-ima.py" "$PWD/upstream" "$T/reference"
+          python3 "$T/overlay/scripts/apply-pcm04-lifecycle.py" "$T/reference"
+          python3 scripts/apply-pcm09-pause-probe.py "$PWD/upstream" "$T/candidate"
+          python3 - "$T/reference/src" "$T/candidate/src" <<'PY'
+          from pathlib import Path
+          import sys
+          def files(root):
+              return {p.relative_to(root).as_posix():p.read_bytes() for p in root.rglob("*") if p.is_file()}
+          a,b=map(lambda p:files(Path(p)),sys.argv[1:])
+          assert a.keys()==b.keys()
+          assert {p for p in a if a[p]!=b[p]}=={"org/recompile/freej2me/Libretro.java"}
+          print("PCM09_JAVA_DELTA_GATE=PASS")
+          PY
+      - name: Build Java and host core
+        run: |
+          SRC="$RUNNER_TEMP/pcm09/candidate"
+          (cd "$SRC" && ant -Dsource.version=1.8 -Dtarget.version=1.8 jar-libretro)
+          make -C "$SRC/src/libretro" -j2 platform=unix
+      - name: Validate pause thresholds and real timer
+        run: |
+          JAR="$RUNNER_TEMP/pcm09/candidate/build/freej2me_plus-lr.jar"
+          T="$RUNNER_TEMP/pcm09-policy"
+          mkdir "$T"
+          javac -source 8 -target 8 -cp "$JAR" -d "$T" audio/pcm-bridge/pause-probe/PauseProbeTest.java
+          cd "$T"
+          java -Djava.awt.headless=true -cp "$JAR:$T" PauseProbeTest 100
+          for delay in 100 1000; do
+            java -Djava.awt.headless=true -Dfreej2me.diag.pauseDelayMs="$delay" -Dfreej2me.diag.pauseTrace=true -cp "$JAR:$T" PauseProbeTest "$delay" >"policy-$delay.log" 2>&1
+            cat "policy-$delay.log"
+            grep -q "PCM09_PAUSE_POLICY_GATE=PASS threshold_ms=$delay" "policy-$delay.log"
+            test "$(grep -c 'PCM09_AUTOPAUSE action=pause' "policy-$delay.log")" = 1
+          done
+          if java -Dfreej2me.diag.pauseDelayMs=0 -cp "$JAR:$T" PauseProbeTest 0; then
+            echo "Invalid threshold accepted"; exit 1
+          fi
+      - name: Real mixed MMAPI regression with default policy
+        run: bash scripts/test-pcm03-wav.sh "$RUNNER_TEMP/pcm09/candidate" "$RUNNER_TEMP/pcm09-mixed"

@@ -1,0 +1,27 @@
+name: PCM11 read-only acceptance preflight
+on:
+  push:
+    branches: [experiment/pcm-audio-bridge-01]
+    paths:
+      - 'scripts/pcm11-preflight.py'
+      - 'tests/test_pcm11_preflight.py'
+      - '.github/workflows/pcm11-preflight.yml'
+  pull_request:
+    paths:
+      - 'scripts/pcm11-preflight.py'
+      - 'tests/test_pcm11_preflight.py'
+      - '.github/workflows/pcm11-preflight.yml'
+permissions:
+  contents: read
+jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read-only snapshot and artifact gate tests
+        run: |
+          set -euo pipefail
+          python3 -m py_compile scripts/pcm11-preflight.py
+          python3 -m unittest discover -s tests -p test_pcm11_preflight.py -v
+          echo PCM11_PREFLIGHT_TEST_GATE=PASS

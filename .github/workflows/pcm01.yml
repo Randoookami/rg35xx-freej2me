@@ -1,0 +1,48 @@
+name: PCM bridge host ABI gate
+on:
+  push:
+    branches: [experiment/pcm-audio-bridge-01]
+    paths:
+      - 'audio/pcm-bridge/probe.c'
+      - 'audio/pcm-bridge/host_test.c'
+      - 'scripts/test-pcm01.sh'
+      - 'scripts/test-pcm01-retroarch.py'
+      - '.github/workflows/pcm01.yml'
+  pull_request:
+    paths:
+      - 'audio/pcm-bridge/probe.c'
+      - 'audio/pcm-bridge/host_test.c'
+      - 'scripts/test-pcm01.sh'
+      - 'scripts/test-pcm01-retroarch.py'
+      - '.github/workflows/pcm01.yml'
+permissions:
+  contents: read
+jobs:
+  pcm01:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: TASEmulators/freej2me-plus
+          ref: 52b25f75824d247c23e352625be45157bfe87620
+          path: upstream
+          persist-credentials: false
+      - name: Build and exercise shared core with ABI harness
+        run: sh scripts/test-pcm01.sh "$PWD/upstream" "$RUNNER_TEMP/pcm01"
+      # A real frontend and private virtual output; no hardware audio needed.
+      - name: Install desktop frontend and capture tools
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends retroarch pulseaudio pulseaudio-utils xvfb xauth libgl1-mesa-dri
+      - name: Measure RetroArch gain and mute
+        run: python3 scripts/test-pcm01-retroarch.py "$RUNNER_TEMP/pcm01/pcm01_libretro.so" "$RUNNER_TEMP/pcm01-capture"
+      - name: Preserve capture logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pcm01-retroarch-capture
+          path: ${{ runner.temp }}/pcm01-capture/
+          if-no-files-found: ignore
+          retention-days: 7
