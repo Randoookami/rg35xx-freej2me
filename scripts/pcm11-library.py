@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 import shlex
 import subprocess
@@ -22,6 +23,8 @@ TARGET = d.CARD + "/" + BASE
 ROM = "Roms/JAVA"
 PORTS = "Roms/PORTS"
 TAG = "J2ME_PCM11_"
+# FAT-safe ASCII, including ampersand; generated shell arguments are quoted.
+SAFE_JAR = re.compile(r"[A-Za-z0-9 _().+&-]+\.jar", re.I)
 CONFIG = BASE + "/config/FreeJ2ME-Plus"
 OPT = BASE + "/options"
 CFG = BASE + "/launcher-config"
@@ -49,7 +52,7 @@ def decode_shortcut(filename, content):
     require(len(parts)==5 and parts[:3]==["exec","/bin/sh",TARGET+"/dispatch.sh"], "unexpected shortcut command: " + filename)
     ident, path = parts[3:]
     name = Path(path).name
-    require(g.SAFE_ID.fullmatch(ident) and g.SAFE_JAR.fullmatch(name)
+    require(g.SAFE_ID.fullmatch(ident) and SAFE_JAR.fullmatch(name)
             and path == d.CARD+"/"+ROM+"/"+name
             and filename == TAG+ident.replace("-","_")+".sh"
             and content == shortcut(ident,name), "invalid shortcut mapping: "+filename)
@@ -91,7 +94,7 @@ def discover(roms, registered):
         if h in seen:
             result.append((name,"DUPLICATE",None))
             continue
-        if not g.SAFE_JAR.fullmatch(name):
+        if not SAFE_JAR.fullmatch(name):
             result.append((name,"UNSUPPORTED_FILENAME",None))
             continue
         ident="auto-"+g.slug(Path(name).stem)+"-"+hashlib.sha256(name.encode("utf-8")).hexdigest()[:8]
