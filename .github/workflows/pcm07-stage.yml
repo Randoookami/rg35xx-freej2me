@@ -4,11 +4,15 @@ on:
     paths:
       - 'scripts/stage-pcm07-universal.py'
       - 'tests/test_pcm07_universal.py'
+      - 'scripts/deploy-pcm07-universal.py'
+      - 'tests/test_pcm07_deploy.py'
       - '.github/workflows/pcm07-stage.yml'
   pull_request:
     paths:
       - 'scripts/stage-pcm07-universal.py'
       - 'tests/test_pcm07_universal.py'
+      - 'scripts/deploy-pcm07-universal.py'
+      - 'tests/test_pcm07_deploy.py'
       - '.github/workflows/pcm07-stage.yml'
 jobs:
   stage:
