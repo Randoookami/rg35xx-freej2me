@@ -199,6 +199,8 @@ def main(core, emulator, fixture, out):
                         'video_refresh_rate = "60.0"',
                         'stdin_cmd_enable = "%s"' % str(name=="live").lower(),
                         'network_cmd_enable = "false"',
+                        # RetroArch v1.22.2 defaults to double-press quit.
+                        'quit_press_twice = "false"',
                         'audio_driver = "pulse"',
                         'audio_device = "pcm01"',
                         'audio_enable = "true"',
