@@ -26,8 +26,10 @@ class FakeAdb:
         else:
             shutil.copyfile(p, local)
     def shell(self, command):
-        return "\n".join(m.d.CARD + "/Roms/PORTS/" + p.name
-                         for p in sorted((self.root / "Roms/PORTS").glob("J2ME*")) if p.is_file())
+        if "PCM_LIST_BEGIN" not in command:
+            raise AssertionError("expected framed inventory")
+        names = sorted(p.name for p in (self.root / "Roms/PORTS").iterdir())
+        return "\n\n".join(["PCM_LIST_BEGIN"] + ["PCM_ENTRY:./" + n for n in names] + ["PCM_LIST_OK"])
 
 
 class PreflightTests(unittest.TestCase):
@@ -100,6 +102,28 @@ class PreflightTests(unittest.TestCase):
             rom.write_bytes(b"changed")
             with self.assertRaisesRegex(ValueError, "ROM mismatch"):
                 m.capture(adb, self.root / "c")
+    def test_ports_blank_lines_and_spaces(self):
+        device = self.root / "device"
+        self.put(device, "Roms/PORTS/J2ME Game.sh")
+        self.put(device, "Roms/PORTS/Other.sh")
+        (device / "Roms/PORTS/J2ME_directory").mkdir()
+        self.assertEqual(m.ports(FakeAdb(device)), [m.d.CARD + "/Roms/PORTS/J2ME Game.sh"])
+    def test_ports_reject_duplicate_or_malformed_record(self):
+        adb = FakeAdb(self.root)
+        for raw in (
+            "PCM_LIST_BEGIN\n\nPCM_ENTRY:./J2ME.sh\nPCM_ENTRY:./J2ME.sh\nPCM_LIST_OK",
+            "PCM_LIST_BEGIN\nunexpected\nPCM_LIST_OK",
+            "PCM_LIST_BEGIN\nPCM_ENTRY:./J2ME.sh",
+        ):
+            with self.subTest(raw=raw), patch.object(adb, "shell", return_value=raw):
+                with self.assertRaises(ValueError):
+                    m.ports(adb)
+    def test_ports_reject_fat_case_collision(self):
+        device = self.root / "device"
+        self.put(device, "Roms/PORTS/J2ME_Game.sh")
+        self.put(device, "Roms/PORTS/J2ME_GAME.sh")
+        with self.assertRaisesRegex(ValueError, "FAT PORTS name collision"):
+            m.ports(FakeAdb(device))
     def test_profiles_keep_conflicting_values(self):
         with patch.object(m, "GAMES", {"test": ("Test.jar", "0"*64)}):
             base = self.root / "J2ME" / m.NAMESPACES[0]
