@@ -57,7 +57,12 @@ class StageTest(unittest.TestCase):
         self.assertEqual(rows["The Sims Bowling.jar"]["resolution"], "360x360")
         self.assertEqual(rows["New Game.jar"]["resolution"], "240x320")
         self.assertEqual(rows["Bounce.jar"]["source"], "pcm06")
-        self.assertIn(p.TARGET, (base / "dispatch.sh").read_text())
+        dispatcher = (base / "dispatch.sh").read_text()
+        self.assertIn("CARD=/mnt/SDCARD\n", dispatcher)
+        self.assertIn('BASE="$CARD/' + p.PREFIX + '"\n', dispatcher)
+        self.assertIn('savefile_directory = "' + p.TARGET + '/saves"', 
+                      (base / "launcher-config/bounce.cfg").read_text())
+        self.assertIn('BASE=' + p.TARGET + '\n', (base / p.BIN / "java").read_text())
         self.assertNotIn("pcm06-hardware-01", (base / p.BIN / "java").read_text())
         self.assertFalse(any((base / "saves").iterdir()))
         with self.assertRaises(ValueError):
