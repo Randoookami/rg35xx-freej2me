@@ -1,5 +1,7 @@
 # Reversible PORTS cleanup
 
+> **Historical experiment.** Superseded for current operation by [PCM11](PCM11_UNIVERSAL.md). Preserve the original evidence below; do not run these older installers or cleanup recipes on an installed PCM11 library.
+
 After accepted PCM07 library and incremental additions, archive only recognized
 historical J2ME shortcuts. Prepare verifies stable backend, all ROM hashes,
 stable shortcut bytes and existence of profiles; live options may differ from
