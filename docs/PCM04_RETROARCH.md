@@ -15,3 +15,7 @@ Fourth independent launch starts at 0 dB and keeps the same automatically starti
 ## PCM04D2 first results and targeted harness correction
 
 3518118: 12/14 runs green. Both live jobs produced all five expected measured phases: normal/gain/mute/unmute/restore WAV tone RMS 5045.40/1592.49/0/1608.97/5027.47 and 5023.52/1618.39/0/1611.15/5043.37. Both failed after QUIT, waiting 10 s for process exit. No formal single-session unload/counter gate yet. RetroArch v1.22.2 config.def.h defines DEFAULT_QUIT_PRESS_TWICE true, configuration.c reads quit_press_twice, runloop.c checks it for RARCH_QUIT_KEY. Explicitly disable that confirmation only in isolated CI cfg; retain QUIT, 10 s wait, all waveform and unload assertions. This tests the likely cause; no emulator or mixer change. CI pending.
+
+## PCM04D2 acceptance
+
+4e3dc6f passed both runs 48017954983 and 48017946656, all 14 CI runs green. Live attenuation -10.07/-9.97 dB, mute peak 0, restore -0.09/+0.13 dB, 1437/1439 and 1422/1424 fresh blocks, 0 errors and clean exit. Host gate accepted; actual hardware buttons remain open. Proceed to PCM05A.
