@@ -45,6 +45,14 @@ jobs:
           python3 "$T/overlay/scripts/apply-pcm04-lifecycle.py" "$T/reference"
           python3 scripts/apply-pcm08-diagnostics.py "$PWD/upstream" "$T/candidate"
           python3 scripts/check-pcm08-native-delta.py "$T/reference/src/libretro" "$T/candidate/src/libretro"
+          # Exercise the C-only final link on host; the ARM ABI gate remains local.
+          make -C "$T/candidate/src/libretro" -j2 platform=unix CC=gcc CXX=gcc AR=ar LDFLAGS='-Wl,--as-needed -static-libgcc -lm'
+          CORE="$T/candidate/src/libretro/freej2me_plus_libretro.so"
+          readelf -d "$CORE"
+          if readelf -d "$CORE" | grep -E 'NEEDED.*(libstdc\\+\\+|libgcc_s)'; then
+            echo "Unexpected compiler runtime dependency"; exit 1
+          fi
+          echo PCM08_C_LINK_HOST_GATE=PASS
           # Negative test: transport mutations must be detected.
           printf '\n/* unexpected change */\n' >> "$T/candidate/src/libretro/pcm02_transport.c"
           if python3 scripts/check-pcm08-native-delta.py "$T/reference/src/libretro" "$T/candidate/src/libretro"; then

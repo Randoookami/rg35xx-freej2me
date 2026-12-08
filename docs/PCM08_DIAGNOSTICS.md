@@ -69,3 +69,18 @@ checks the diagnostic marker and the exact Java hash. Output is host-only:
 build.log, artifacts/SHA256SUMS, PCM08_SOURCE and the two binaries. No ADB
 or deployment; ARM execution and installed-path checks remain separate gates.
 The source preflight CI does not use the private ARM toolchain.
+
+### ARM link correction
+
+The first physical WSL compilation at e693121 succeeded, including source
+delta, but static ABI rejected new DT_NEEDED entries libstdc++.so.6 and
+libgcc_s.so.1. The upstream Makefile links with CXX even though SOURCES_CXX
+is empty and every compiled object is C. For PCM08 only, use the existing
+GCC C driver for the final link (CXX=...gcc), --as-needed and -static-libgcc.
+The latter allows compiler helper routines without a new shared runtime
+dependency. This is a targeted candidate correction, not proof of the exact
+cause of the original link delta. Keep the strict libc.so.0-only, export,
+ELF/ABI, diagnostic-marker and accepted-Java hash checks unchanged. The
+host source preflight now exercises this C-driver link as well; it cannot
+validate private ARM-toolchain output. Build again in a new local directory,
+preserving the rejected artifact and all deployed packages. No Java rebuild.

@@ -41,7 +41,9 @@ mkdir "$OUT"
         -v "$SRC/src/libretro:/work" -w /work --entrypoint /bin/sh "$NATIVE_ID" -ec "
             test -x ${CROSS}gcc
             ${CROSS}gcc --version
-            make -j2 platform=unix CC=${CROSS}gcc CXX=${CROSS}g++ AR=${CROSS}ar
+            # All native sources are C. Upstream uses CXX for the final link.
+            # Use the C driver and static compiler support to avoid new runtime dependencies.
+            make -j2 platform=unix CC=${CROSS}gcc CXX=${CROSS}gcc AR=${CROSS}ar LDFLAGS='-Wl,--as-needed -static-libgcc -lm'
         "
     mkdir "$OUT/artifacts"
     cp "$SRC/src/libretro/freej2me_plus_libretro.so" "$OUT/artifacts/"
