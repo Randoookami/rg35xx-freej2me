@@ -22,6 +22,13 @@ __attribute__((visibility("default"))) void pcm04_metrics(uint64_t out[6])
     out[5]=pcm_session.stream.errors;
 }
 """)
+    # The upstream GNU linker version script hides all non-retro symbols.
+    # Export only the qualification counter reader, not the whole namespace.
+    exports=dest/"src/libretro/link.T"
+    old=exports.read_text()
+    if old.count("global: retro_*;")!=1:
+        raise RuntimeError("unexpected libretro export map")
+    exports.write_text(old.replace("global: retro_*;", "global: retro_*; pcm04_metrics;"))
     print("PCM04_STRESS_PATCH=PASS")
 
 if __name__=="__main__":
