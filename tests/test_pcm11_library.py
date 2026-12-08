@@ -79,6 +79,27 @@ class LibraryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             m.decode_shortcut(filename,m.shortcut(ident,name)+"echo unexpected\n")
 
+    def test_ampersand_install_and_repeat(self):
+        name="Tom & Jerry.jar"
+        self.add(name,self.new)
+        before=dict(self.device)
+        m.run(self.stage,self,apply=True)
+        self.assertEqual(len(self.pushes),4)
+        self.assertTrue(all(self.device[k]==v for k,v in before.items()))
+        self.assertIn(m.d.CARD+"/"+m.CONFIG+"/Tom & Jerry.opt",self.pushes)
+        script=self.device[self.pushes[-1]].decode("ascii")
+        ident,actual=m.decode_shortcut(Path(self.pushes[-1]).name,script)
+        self.assertEqual(actual,name)
+        self.assertIn("'"+m.d.CARD+"/"+m.ROM+"/"+name+"'",script)
+        m.run(self.stage,self,apply=True)
+        self.assertEqual(len(self.pushes),4)
+
+    def test_unsafe_shell_filename_skipped(self):
+        for name in ("A; echo.jar","A$(echo x).jar","A"+chr(96)+"echo x"+chr(96)+".jar"):
+            self.add(name,self.new)
+        m.run(self.stage,self,apply=True)
+        self.assertFalse(self.pushes)
+
     def test_noop(self):
         m.run(self.stage,self,apply=True)
         self.assertEqual(self.pushes,[])
