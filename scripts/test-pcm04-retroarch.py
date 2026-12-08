@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import signal
 import statistics
 import subprocess
 import sys
@@ -56,6 +57,82 @@ def measure(path):
     return tuple(statistics.median(x[i] for x in best) for i in range(3))+(peak,)
 
 
+def live_capture(args, env, log, raw, out):
+    # Local stdin command interface only; no network listener, no external input tools.
+    proc = subprocess.Popen(args, env=env, stdin=subprocess.PIPE, stdout=log,
+                            stderr=subprocess.STDOUT, start_new_session=True)
+    results = {}
+    def check_running():
+        require(proc.poll() is None, "live RetroArch exited before command sequence completed")
+    def command(cmd):
+        check_running()
+        proc.stdin.write((cmd+"\n").encode("ascii"))
+        proc.stdin.flush()
+    def phase(name):
+        check_running()
+        time.sleep(1.0)  # discard transition and sink buffering
+        start=raw.stat().st_size//4*4
+        time.sleep(2.5)
+        end=raw.stat().st_size//4*4
+        check_running()
+        with raw.open("rb") as f:
+            f.seek(start)
+            data=f.read(end-start)
+        segment=out/("live-"+name+".raw")
+        segment.write_bytes(data)
+        results[name]=measure(segment)
+        print("PCM04_LIVE_PHASE %s tone1000=%.2f side=%.2f mid=%.2f peak=%d" %
+              (name,*results[name]),flush=True)
+    try:
+        deadline=time.monotonic()+12
+        while time.monotonic()<deadline:
+            check_running()
+            contents=Path(log.name).read_text(errors="replace")
+            require("PCM04_FRONTEND_ERROR" not in contents,"MMAPI fixture failed")
+            if "PCM04_FRONTEND_STARTED" in contents:
+                break
+            time.sleep(.1)
+        else:
+            raise RuntimeError("live fixture startup timed out")
+        phase("normal")
+        for _ in range(20):
+            command("VOLUME_DOWN")
+            time.sleep(.15)
+        phase("gain")
+        command("MUTE")
+        phase("mute")
+        command("MUTE")
+        phase("unmute")
+        for _ in range(20):
+            command("VOLUME_UP")
+            time.sleep(.15)
+        phase("restore")
+        command("QUIT")
+        require(proc.wait(timeout=10)==0,"live RetroArch exit failed")
+        normal,side,mid,peak=results["normal"]
+        gain,gside,gmid,gpeak=results["gain"]
+        _,_,_,mpeak=results["mute"]
+        unmute,uside,umid,upeak=results["unmute"]
+        restore,rside,rmid,rpeak=results["restore"]
+        require(1000<normal<10000 and mid>50,"live normal mixed signal missing")
+        require(.24<=gain/normal<=.42 and .15<=gmid/mid<=.60,"live -10 dB decrease not observed")
+        require(mpeak<=5,"live mute not silent")
+        require(.85<=unmute/gain<=1.18 and umid>50,"unmute did not restore attenuated signal")
+        require(.85<=restore/normal<=1.18 and .65<=rmid/mid<=1.50,"live volume restoration failed")
+        print("PCM04_LIVE_GAIN_DB=%.2f RESTORE_DB=%.2f" %
+              (20*math.log10(gain/normal),20*math.log10(restore/normal)),flush=True)
+    finally:
+        if proc.poll() is None:
+            # Only the process group created for this test, never system RetroArch/Java.
+            os.killpg(proc.pid,signal.SIGTERM)
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                os.killpg(proc.pid,signal.SIGKILL)
+                proc.wait()
+        proc.stdin.close()
+
+
 def main(core, emulator, fixture, out):
     core = core.resolve(strict=True)
     emulator = emulator.resolve(strict=True)
@@ -92,7 +169,7 @@ def main(core, emulator, fixture, out):
                 subprocess.run(["pactl", "set-sink-volume", "pcm01", "100%"], env=env, check=True)
                 subprocess.run(["pactl", "set-sink-mute", "pcm01", "0"], env=env, check=True)
                 results = {}
-                for name, gain, mute in [("normal", 0, False), ("gain", -20, False), ("mute", 0, True)]:
+                for name, gain, mute in [("normal", 0, False), ("gain", -20, False), ("mute", 0, True), ("live", 0, False)]:
                     case = out / name
                     case.mkdir()
                     system=case/"system"
@@ -120,6 +197,8 @@ def main(core, emulator, fixture, out):
                         'savestate_directory = "%s"' % saves,
                         'core_options_path = "%s"' % opts,
                         'video_refresh_rate = "60.0"',
+                        'stdin_cmd_enable = "%s"' % str(name=="live").lower(),
+                        'network_cmd_enable = "false"',
                         'audio_driver = "pulse"',
                         'audio_device = "pcm01"',
                         'audio_enable = "true"',
@@ -147,10 +226,13 @@ def main(core, emulator, fixture, out):
                             time.sleep(.35)
                             require(recorder.poll() is None, "monitor failed to start")
                             with (out / (name + ".retroarch.log")).open("wb") as log:
-                                run = subprocess.run(["xvfb-run", "-a", "retroarch", "-v", "-c", str(cfg),
-                                    "-L", str(core), "--max-frames=480", str(fixture)], env=env,
-                                    stdout=log, stderr=subprocess.STDOUT, timeout=40)
-                            require(run.returncode == 0, "RetroArch failed: " + name)
+                                args=["xvfb-run", "-a", "retroarch", "-v", "-c", str(cfg),
+                                      "-L", str(core), "--max-frames="+("3600" if name=="live" else "480"), str(fixture)]
+                                if name=="live":
+                                    live_capture(args,env,log,raw,out)
+                                else:
+                                    run=subprocess.run(args,env=env,stdout=log,stderr=subprocess.STDOUT,timeout=40)
+                                    require(run.returncode==0,"RetroArch failed: "+name)
                             time.sleep(.35)
                             require(recorder.poll() is None, "monitor exited unexpectedly")
                         finally:
@@ -163,6 +245,14 @@ def main(core, emulator, fixture, out):
                     ticks,delivered,silent,dropped,errors=map(int,counts[-1])
                     require(ticks>=240 and delivered>=ticks*.95 and errors==0,
                             "transport gate failed: "+name)
+                    if name=="live":
+                        require(logtext.count("PCM04_FRONTEND_STARTED")==1 and len(counts)==1,
+                                "live session restarted or unloaded more than once")
+                        require(ticks>=1200,"live session unexpectedly short")
+                        print("PCM04_LIVE_TRANSPORT ticks=%d delivered=%d silent=%d dropped=%d errors=%d" %
+                              (ticks,delivered,silent,dropped,errors),flush=True)
+                        print("PCM04_LIVE_GATE=PASS",flush=True)
+                        continue
                     results[name]=measure(raw)
                     print("PCM04_FRONTEND_CAPTURE %s ticks=%d delivered=%d silent=%d dropped=%d tone1000=%.2f side=%.2f mid=%.2f peak=%d" %
                           (name,ticks,delivered,silent,dropped,*results[name]),flush=True)

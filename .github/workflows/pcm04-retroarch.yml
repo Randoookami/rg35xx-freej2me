@@ -54,7 +54,7 @@ jobs:
           python3 scripts/apply-pcm04-retroarch.py "$PWD/upstream" "$SRC"
           make -C "$SRC/src/libretro" -j2 platform=unix
           (cd "$SRC" && ant -Dsource.version=1.8 -Dtarget.version=1.8 jar-libretro)
-      - name: Measure actual MMAPI output at normal gain, -20 dB and mute
+      - name: Measure startup gain/mute and live commands on actual MMAPI
         run: bash scripts/test-pcm04-retroarch.sh "$RUNNER_TEMP/pcm04-frontend" "$RUNNER_TEMP/pcm04-frontend-test"
       - name: Preserve capture logs
         if: always()
