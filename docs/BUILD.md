@@ -2,6 +2,16 @@
 
 These are **recorded build facts and a native-core build recipe**, not a fully tested clean-room installer.
 
+## Accepted PCM11 build provenance (2026-12-08)
+
+For current use, preserve the exact paired native and Java artifacts in [PCM11_UNIVERSAL.md](PCM11_UNIVERSAL.md). The build is from port commit `97fbd18f6d9fc083ce1a0fa0edab598a6c6da45f`, using pinned upstream and the existing local toolchain. The startup probe script at that revision takes PINNED_UPSTREAM, PCM10_ARTIFACTS and a fresh NEW_OUTPUT below Linux HOME:
+
+    bash scripts/build-pcm10-startup-probe.sh "$UPSTREAM" "$PCM10_ARTIFACTS" "$NEW_OUTPUT"
+
+It requires the prior PCM10_SOURCE marker and exact rejected native/accepted Java input hashes, builds native only and preserves Java byte-for-byte. It records its own HEAD in PCM10_PROBE_SOURCE; use the historical build checkout, not the latest packaging head, to reproduce that marker. See [PCM10_ARM_BUILD.md](PCM10_ARM_BUILD.md) and [PCM10_STARTUP_PROBE.md](PCM10_STARTUP_PROBE.md) for historical build context. Independent clean-environment reproduction of the complete current package is still open.
+
+The commands and hashes below describe the earlier baseline, not the PCM11 pair.
+
 ## Pin the upstream sources
 
 ```sh
@@ -63,6 +73,6 @@ For a description of exact TF2 paths and ABI boundaries see [Architecture](ARCHI
 - Fully automated Java-runtime packaging, hash verification and licensing review.
 - Portable public Docker toolchain image/digest.
 - Stable end-user install script.
-- Reliable **audio** and broader game/abnormal-exit handling; aspect correction and normal MIDlet exit are hardware-verified for tested variants (see [ROADMAP.md](ROADMAP.md)).
+- Exhaustive audio/codec compatibility, broader gameplay and abnormal-exit handling; PCM11 audio and normal exit are hardware-tested for selected variants (see [ROADMAP.md](ROADMAP.md)).
 
 Do not download from arbitrary mirrors or publish private vendor executables as project source.
