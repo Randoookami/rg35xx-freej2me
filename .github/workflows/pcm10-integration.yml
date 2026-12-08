@@ -1,0 +1,53 @@
+name: PCM10 integrated video host gate
+on:
+  push:
+    branches: [experiment/pcm-audio-bridge-01]
+    paths: ['video/pcm10/**','scripts/apply-pcm10-video.py','.github/workflows/pcm10-integration.yml']
+  pull_request:
+    paths: ['video/pcm10/**','scripts/apply-pcm10-video.py','.github/workflows/pcm10-integration.yml']
+permissions:
+  contents: read
+jobs:
+  integrated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          repository: TASEmulators/freej2me-plus
+          ref: 52b25f75824d247c23e352625be45157bfe87620
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+      - name: Wire and pixel unit gates
+        run: |
+          cc -std=c99 -O2 -Wall -Wextra -Werror video/pcm10/wire.c video/pcm10/test_wire.c -o "$RUNNER_TEMP/wire"
+          "$RUNNER_TEMP/wire"
+          bash scripts/test-pcm10-video.sh
+      - name: Reconstruct and build candidate
+        run: |
+          SRC="$RUNNER_TEMP/pcm10-source"
+          python3 scripts/apply-pcm10-video.py "$PWD/upstream" "$SRC"
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends ant
+          (cd "$SRC" && ant -Dsource.version=1.8 -Dtarget.version=1.8 jar-libretro)
+          make -C "$SRC/src/libretro" -j2 platform=unix
+      - name: Reject legacy native arguments
+        run: |
+          JAR="$RUNNER_TEMP/pcm10-source/build/freej2me_plus-lr.jar"
+          set +e
+          timeout 10s java -jar "$JAR" 128 128 >"$RUNNER_TEMP/legacy.log" 2>&1
+          rc=$?
+          set -e
+          cat "$RUNNER_TEMP/legacy.log"
+          test "$rc" = 2
+          grep -F 'PCM10 incompatible native protocol' "$RUNNER_TEMP/legacy.log"
+      - name: Real mixed video and MMAPI regression
+        run: |
+          bash scripts/test-pcm03-wav.sh "$RUNNER_TEMP/pcm10-source" "$RUNNER_TEMP/pcm10-mixed"
+          grep -F 'PCM10_WIRE_READY=RGB565LE:1' "$RUNNER_TEMP/pcm10-mixed/run.log"
