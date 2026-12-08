@@ -84,3 +84,34 @@ ELF/ABI, diagnostic-marker and accepted-Java hash checks unchanged. The
 host source preflight now exercises this C-driver link as well; it cannot
 validate private ARM-toolchain output. Build again in a new local directory,
 preserving the rejected artifact and all deployed packages. No Java rebuild.
+
+## Accepted ARM artifact and isolated hardware package
+
+User WSL transcript at 18cae3a confirms native delta, static ABI, ARM build,
+and linkfix gates PASS. ELF has libc.so.0 only, 26 matching exports.
+Native SHA256 7932ca01c36113118d41c856476e9696fbc2388d030101ccbe5662b3925b8148;
+Java SHA256 1c233f84551f3e141d80a04f71fd59e305d377144a971fe7325a58fbeb4ff9d9
+(1388 Java 8-compatible classes, unchanged). No hardware launch yet.
+
+scripts/pcm08-device.py stage ORIGINAL_PCM07_STAGE PCM08_ARTIFACTS NEW_STAGE
+uses the accepted host stage plus read-only ADB. It checks installed original
+core/JAR/dispatcher/wrapper/config against that stage, pins both ROM hashes,
+pulls both live option copies for Bounce and Sims independently, and verifies
+the expected audio and resolution settings. It refuses deviations instead of
+silently resetting user settings. Only namespace substitutions are allowed in
+the copied configuration and dispatcher. Diagnostic saves/home/states are
+separate and initially empty; no RMS migration. Two new shortcuts and 10
+shared/profile files. Deploy defaults to dry-run; --install explicitly writes
+only the new namespace and shortcuts after rechecking baseline hashes, ROMs,
+and destination absence. Identical-only --resume is supported for interrupted
+installation before gameplay. Backend verified before publishing shortcuts,
+then all 12 independently read back. No delete or overwrite. Fake ADB tests
+exercise stage, drift, collision, corruption, resume and manifest rejection.
+Real device stage/install pending.
+
+Run Bounce as control then Sims for roughly 60–90 seconds each; normal game
+exit; one run per shortcut before collecting its universal-ID.log. Reports
+overwrite per-game logs on later launches (not one-shot). Retain both raw
+logs; validate accounting and compare active_missed/active, max miss streak,
+drops and timing. A callback acceptance count is not proof of audible output.
+No further GC tuning or buffer changes before evidence.

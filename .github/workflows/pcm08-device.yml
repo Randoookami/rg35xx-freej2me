@@ -1,0 +1,24 @@
+name: PCM08 isolated device package
+on:
+  push:
+    branches: [experiment/pcm-audio-bridge-01]
+    paths:
+      - 'scripts/pcm08-device.py'
+      - 'tests/test_pcm08_device.py'
+      - '.github/workflows/pcm08-device.yml'
+  pull_request:
+    paths:
+      - 'scripts/pcm08-device.py'
+      - 'tests/test_pcm08_device.py'
+      - '.github/workflows/pcm08-device.yml'
+permissions:
+  contents: read
+jobs:
+  fake-adb:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stage and deployment regression
+        run: |
+          python3 -m unittest discover -s tests -p 'test_pcm07*.py' -v
+          python3 -m unittest discover -s tests -p 'test_pcm08_device.py' -v
