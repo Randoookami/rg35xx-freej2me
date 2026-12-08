@@ -1,6 +1,21 @@
 # Architecture: original RG35XX / GarlicOS 1.4.9
 
-> **Current integration status (2026-11-22):** the TF2-only Universal Launcher, per-game core options, Dingux/IPU aspect preservation and paired Java/native MIDlet shutdown are verified on hardware. This document includes historical early-stage system paths and uncertainties; see [ROADMAP.md](ROADMAP.md) and [COMPATIBILITY.md](COMPATIBILITY.md) for the latest scope.
+> **Current integration status (2026-12-08):** hardware-qualified PCM11 uses the software PCM audio bridge and paired direct RGB565LE video, isolated TF2 package and per-game profiles. See [PCM11 guide](PCM11_UNIVERSAL.md). Historical paths and early silent-baseline measurements below are not deployment instructions.
+
+## Current PCM11 data paths
+
+    GarlicOS RetroArch (TF1 / uClibc)
+        ↕ libretro video, audio, input
+    ARM native core (TF2)
+        ↔ Java child / private ARMHF glibc and Java 8 (TF2)
+           video: RGB565LE frame pipe (2 bytes/pixel)
+           audio: credit-paced local PCM socket, S16LE stereo 44100 Hz
+           shutdown: paired MIDlet exit protocol (0xFD)
+        ↔ user JAR / per-game options / RMS (TF2)
+
+The accepted first-frame read budget is 30 seconds, with 5 seconds for later frames. Software audio uses bounded decoded clip storage and active mixer slots, not a bound on total JVM RSS. Keep core/JAR versions paired. Current path is J2ME/pcm11-universal-v1, with ROMs in Roms/JAVA and J2ME_PCM11 shortcuts in Roms/PORTS. No global firmware replacement.
+
+## Historical architecture and diagnostics
 
 ## Device facts from real hardware diagnostics
 
@@ -53,6 +68,6 @@ TF2 was FAT32. During staging, `cp -aL` dereferenced JRE symlinks into regular f
 
 ## Why this is still experimental
 
-The stand-alone Java `-version` and Java2D headless tests passed on physical hardware. Six JAR entries now launch at their observed resolutions, with the Avatar-named entry confirmed as a **photo demo**, not the playable game. Safe in-game exit, automatic scaling and RMS save persistence were verified in the initial two games; Sims Bowling's 360×360 also survives reboot. **Audio, keypad mappings, sustained performance, wider save compatibility and an end-user release remain unverified.**
+The stand-alone Java `-version` and Java2D headless tests passed on physical hardware. Six JAR entries now launch at their observed resolutions, with the Avatar-named entry confirmed as a **photo demo**, not the playable game. Safe in-game exit, automatic scaling and RMS save persistence were verified in the initial two games; Sims Bowling's 360×360 also survives reboot. **At that historical stage**, audio, keypad mappings, sustained performance, wider save compatibility and an end-user release remained unverified. See the PCM11 guide for later audio acceptance.
 
-Current Universal Launcher paths (TF2) are `/mnt/SDCARD/J2ME/universal-v1/dispatch.sh`, `options/<game-id>.opt`, `launcher-config/<game-id>.cfg` and `/mnt/SDCARD/Roms/PORTS/J2ME_<id>.sh`. The tested paired core/JAR reside under `J2ME/core/` and `J2ME/test-system/`. Earlier `BIOS/` paths above are part of the historical setup, **not** the current launcher layout.
+Historical Universal Launcher paths (TF2) were `/mnt/SDCARD/J2ME/universal-v1/dispatch.sh`, `options/<game-id>.opt`, `launcher-config/<game-id>.cfg` and `/mnt/SDCARD/Roms/PORTS/J2ME_<id>.sh`. The tested paired core/JAR reside under `J2ME/core/` and `J2ME/test-system/`. Earlier `BIOS/` paths above are part of the historical setup, **not** the current launcher layout.
