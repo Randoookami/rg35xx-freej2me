@@ -23,7 +23,9 @@ def java_delta(reference,candidate):
         bc={n for n in b.namelist() if n.endswith(".class")}
         abi.require(bc-ac=={ENCODER} and not ac-bc,"unexpected class inventory delta")
         data=b.read(CLASS)
-        abi.require(all(x in data for x in (b"PCM10-RGB565LE-1",b"+PCM10:RGB565LE:1",b"org/recompile/freej2me/video/Rgb565")),"Java wire markers missing")
+        abi.require(all(x in data for x in (b"PCM10-RGB565LE-1",b"+PCM10:RGB565LE:1")),"Java startup wire markers missing")
+        io="org/recompile/freej2me/Libretro$LibretroIO.class"
+        abi.require(io in bc and b"org/recompile/freej2me/video/Rgb565" in b.read(io),"Java IO encoder reference missing")
         changed={n for n in ac if a.read(n)!=b.read(n)}
         outside={n for n in changed if n!=CLASS and not n.startswith("org/recompile/freej2me/Libretro$")}
         abi.require(CLASS in changed and not outside,"unexpected bytecode delta: "+repr(sorted(outside)))
