@@ -1,0 +1,15 @@
+name: PCM Universal shortcut archive
+on:
+  push:
+    branches: [experiment/pcm-audio-bridge-01]
+    paths: ['scripts/pcm-archive-ports.py','tests/test_pcm_archive_ports.py','.github/workflows/pcm-archive-ports.yml']
+  pull_request:
+    paths: ['scripts/pcm-archive-ports.py','tests/test_pcm_archive_ports.py','.github/workflows/pcm-archive-ports.yml']
+permissions:
+  contents: read
+jobs:
+  fake-adb:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest discover -s tests -p 'test_pcm_archive_ports.py' -v
