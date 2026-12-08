@@ -76,3 +76,30 @@ report this rather than claiming binary equivalence. The new JAR hash must
 be reviewed before packaging. No ADB, native rebuild or deployment.
 New user-supplied game variants may be evaluated later with the stable
 universal launcher, independently of the pause A/B; no ROMs in GitHub.
+
+## Local acceptance and paired hardware package
+
+User build transcript at 193d042 confirms local Java gate, both pause policy
+tests, PCM06 regression and static gate PASS. 1388 classes, 2 changed class
+bytes, zero outside Libretro/inner classes. Exact original native core
+26bf63483394bc89ddc380cf2f9101a52e856f69d43e267e162ad403f36a37b1.
+Candidate JAR ec05c83d8caa73209226d84e816da885143937f359e1db6adc59768ed54cc291.
+No native rebuild. No physical PCM09 evidence yet.
+
+scripts/pcm09-device.py reuses the PCM08 manifest/readback implementation
+with independent arm configurations and two backward-compatible helper hooks.
+Two isolated namespaces, 100 and 1000 ms, each with the same candidate core/JAR
+and identical live PCM07 options, separate empty home/save/state dirs.
+Only the namespace and shortcut's JAVA_TOOL_OPTIONS differ. Stage compares
+baseline snapshot hashes across arms. Deploy preflights both before any write,
+then uses the existing verified installer for each. No overwrite or delete.
+If interrupted after the first arm, stop and inspect; pair resume is not
+automated. Lower-level PCM08 markers are expected in logs.
+Run each once with comparable gameplay, avoid intentionally opening the RA
+menu during the main listening comparison; collect each java-stderr.log and
+launcher log. JVM picked-up options line verifies flags; trace limit 128,
+no event means no recorded auto-pause, not a guarantee against other stalls.
+If acoustic improvement occurs, separately qualify deliberate menu pause
+and resume before promoting any change. Do not assume a 1000 ms threshold is
+suitable for production. Two new local JARs have passed user ZIP checks;
+their screen sizes are absent from manifests. Keep these out of PCM09 A/B.

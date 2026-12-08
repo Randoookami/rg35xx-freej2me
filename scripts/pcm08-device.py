@@ -27,6 +27,7 @@ BIN = s.BIN
 PINS = {CORE: "7932ca01c36113118d41c856476e9696fbc2388d030101ccbe5662b3925b8148",
         JAR: "1c233f84551f3e141d80a04f71fd59e305d377144a971fe7325a58fbeb4ff9d9"}
 SOURCE = "18cae3a33ffdf80508612d98e31d46af21507402"
+SOURCE_MARKER = "PCM08_SOURCE"
 GAMES = {
     "bounce": ("Bounce.jar", "77a24bf1de10ad8a1c440fc96aa1ed2e4b29f2102771f268eaa93ff910b55ee8", "128x128", "J2ME_PCM08_Bounce.sh"),
     "auto-the-sims-bowling-c00b0e66": ("The Sims Bowling.jar", "dde9a0629c5d1cee11584b0fe9655bb26e6e3b2095700d017ba0dabefadc135b", "360x360", "J2ME_PCM08_Sims.sh"),
@@ -37,6 +38,9 @@ SHARED = ("core/" + CORE, BIN + "/" + JAR, BIN + "/java", "dispatch.sh")
 def profiles(ident, rom):
     return ("options/" + ident + ".opt", "config/FreeJ2ME-Plus/" + Path(rom).stem + ".opt",
             "launcher-config/" + ident + ".cfg")
+
+def shortcut_text(ident, rom):
+    return "#!/bin/sh\nexec /bin/sh " + shlex.quote(BASE + "/dispatch.sh") + " " + shlex.quote(ident) + " " + shlex.quote(CARD + "/Roms/JAVA/" + rom) + "\n"
 
 def old_paths():
     return {OLD + "/" + p for p in SHARED} | {
@@ -69,7 +73,7 @@ def stage(original, artifacts, out, adb):
     require(not out.exists(), "Output already exists")
     require(all(not out.is_relative_to(p) and not p.is_relative_to(out) for p in (original, artifacts)), "overlapping workspace")
     _, old_hashes, old_roms = d.validate_stage(original)
-    require((artifacts / "PCM08_SOURCE").read_text("ascii").strip() == SOURCE, "wrong diagnostic source")
+    require((artifacts / SOURCE_MARKER).read_text("ascii").strip() == SOURCE, "wrong diagnostic source")
     for name,h in PINS.items():
         require(s.digest(d.checked(artifacts, name)) == h, "artifact pin mismatch: " + name)
     for path,h in roms().items():
@@ -115,9 +119,7 @@ def stage(original, artifacts, out, adb):
                         value = (original / old).read_text("ascii")
                         require(OLD in value, "missing old config namespace")
                         s.write(out, PREFIX + "/" + rel, value.replace(OLD, PREFIX))
-                s.write(out, "Roms/PORTS/" + name,
-                        "#!/bin/sh\nexec /bin/sh " + shlex.quote(BASE + "/dispatch.sh") + " " +
-                        shlex.quote(ident) + " " + shlex.quote(CARD + "/Roms/JAVA/" + rom) + "\n")
+                s.write(out, "Roms/PORTS/" + name, shortcut_text(ident, rom))
             hashes = {p:s.digest(d.checked(out,p)) for p in sorted(expected_paths())}
             s.write(out, "SHA256SUMS", "".join(h + "  " + p + "\n" for p,h in hashes.items()))
             s.write(out, ".host-only/plan.json",
@@ -158,7 +160,7 @@ def validate(root):
             if rel.endswith(".opt"):
                 read_options(root/PREFIX/rel,resolution)
                 require(hashes[PREFIX+"/"+rel]==live[OLD+"/"+rel],"profile snapshot mismatch")
-        shortcut = "#!/bin/sh\nexec /bin/sh "+shlex.quote(BASE+"/dispatch.sh")+" "+shlex.quote(ident)+" "+shlex.quote(CARD+"/Roms/JAVA/"+rom)+"\n"
+        shortcut = shortcut_text(ident, rom)
         require((root/"Roms/PORTS"/name).read_text("ascii")==shortcut,"wrong shortcut")
     for rel in (*SHARED[2:], *(profiles(i,v[0])[2] for i,v in GAMES.items())):
         p = root/PREFIX/rel
