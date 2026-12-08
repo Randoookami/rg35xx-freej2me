@@ -1,0 +1,69 @@
+name: PCM10 source isolation and paired compatibility
+on:
+  push:
+    branches: [experiment/pcm-audio-bridge-01]
+    paths: ['video/pcm10/**','scripts/apply-pcm10-video.py','scripts/check-pcm10-source-delta.py','scripts/test-pcm10-mismatch.sh','.github/workflows/pcm10-qualification.yml']
+  pull_request:
+    paths: ['video/pcm10/**','scripts/apply-pcm10-video.py','scripts/check-pcm10-source-delta.py','scripts/test-pcm10-mismatch.sh','.github/workflows/pcm10-qualification.yml']
+permissions:
+  contents: read
+jobs:
+  qualification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          repository: TASEmulators/freej2me-plus
+          ref: 52b25f75824d247c23e352625be45157bfe87620
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+      - name: Reconstruct exact historical sources and verify isolation
+        run: |
+          T="$RUNNER_TEMP/pcm10-qualification"
+          mkdir -p "$T/native-overlay" "$T/java-overlay"
+          git archive e4b760bc216d8beb5c7acd0c618233ece9094a0f | tar -x -C "$T/native-overlay"
+          git archive 2b2f307336eb08ef3006e8dd06d782852439cc3d | tar -x -C "$T/java-overlay"
+          for KIND in native java; do
+            python3 "$T/$KIND-overlay/scripts/apply-pcm03-ima.py" "$PWD/upstream" "$T/$KIND-reference"
+            python3 "$T/$KIND-overlay/scripts/apply-pcm04-lifecycle.py" "$T/$KIND-reference"
+          done
+          python3 scripts/apply-pcm10-video.py "$PWD/upstream" "$T/candidate"
+          python3 scripts/check-pcm10-source-delta.py "$T/native-reference" "$T/java-reference" "$T/candidate"
+          for FILE in src/libretro/pcm02_transport.c src/org/recompile/freej2me/pcm/PcmMixer.java; do
+            cp "$T/candidate/$FILE" "$T/saved"
+            echo '/* unexpected audio mutation */' >>"$T/candidate/$FILE"
+            if python3 scripts/check-pcm10-source-delta.py "$T/native-reference" "$T/java-reference" "$T/candidate"; then
+              echo "Unexpected audio mutation accepted: $FILE"
+              exit 1
+            fi
+            mv "$T/saved" "$T/candidate/$FILE"
+          done
+          python3 scripts/check-pcm10-source-delta.py "$T/native-reference" "$T/java-reference" "$T/candidate"
+          echo PCM10_AUDIO_ISOLATION_NEGATIVE_GATE=PASS
+      - name: Build real reference and candidate pairs
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends ant
+          T="$RUNNER_TEMP/pcm10-qualification"
+          for SRC in "$T/java-reference" "$T/candidate"; do
+            (cd "$SRC" && ant -Dsource.version=1.8 -Dtarget.version=1.8 jar-libretro)
+          done
+          for SRC in "$T/native-reference" "$T/candidate"; do
+            make -C "$SRC/src/libretro" -j2 platform=unix
+          done
+      - name: Verify both real mismatched pairs refuse loading
+        run: |
+          T="$RUNNER_TEMP/pcm10-qualification"
+          bash scripts/test-pcm10-mismatch.sh "$T/native-reference" "$T/java-reference" "$T/candidate" "$T/mismatch"
+      - name: Verify the matched candidate still runs
+        run: |
+          T="$RUNNER_TEMP/pcm10-qualification"
+          bash scripts/test-pcm03-wav.sh "$T/candidate" "$T/mixed"
+          grep -F PCM10_WIRE_READY=RGB565LE:1 "$T/mixed/run.log"
