@@ -1,10 +1,11 @@
-name: PCM04 differential lifecycle diagnostic
+name: PCM04 lifecycle repair qualification
 on:
   push:
     branches: [experiment/pcm-audio-bridge-01]
     paths:
       - 'audio/pcm-bridge/qualification/**'
       - 'scripts/test-pcm04-lifecycle.sh'
+      - 'scripts/apply-pcm04-lifecycle.py'
       - 'audio/pcm-bridge/transport/**'
       - 'scripts/apply-pcm02-integration.py'
       - '.github/workflows/pcm04-lifecycle.yml'
@@ -12,6 +13,7 @@ on:
     paths:
       - 'audio/pcm-bridge/qualification/**'
       - 'scripts/test-pcm04-lifecycle.sh'
+      - 'scripts/apply-pcm04-lifecycle.py'
       - 'audio/pcm-bridge/transport/**'
       - 'scripts/apply-pcm02-integration.py'
       - '.github/workflows/pcm04-lifecycle.yml'
@@ -35,7 +37,7 @@ jobs:
           java-version: '8'
       - name: Install build dependencies
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ant
-      - name: Build baseline and current mixed backend
+      - name: Build both backends with identical lifecycle repair
         run: |
           BASE="$RUNNER_TEMP/pcm04-base"
           SRC="$RUNNER_TEMP/pcm04-bridge"
@@ -45,10 +47,11 @@ jobs:
           patch --batch -d "$BASE" -p1 < patches/0001-rg35xx-rgb565.patch
           python3 scripts/apply-pcm03-ima.py "$PWD/upstream" "$SRC"
           for tree in "$BASE" "$SRC"; do
+            python3 scripts/apply-pcm04-lifecycle.py "$tree"
             make -C "$tree/src/libretro" -j2 platform=unix
             (cd "$tree" && ant -Dsource.version=1.8 -Dtarget.version=1.8 jar-libretro)
           done
-      - name: Observe reset and repeat lifecycle independently
+      - name: Verify repaired reset and repeat lifecycle independently
         run: |
           mkdir "$RUNNER_TEMP/pcm04-logs"
           failed=0
