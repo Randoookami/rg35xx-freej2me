@@ -61,3 +61,18 @@ longer threshold does not improve audio, close this branch of investigation
 rather than tune many thresholds. Then separate blocking video timing from
 frontend pacing and evaluate bounded video/PCM decoupling. Do not increase
 buffers blindly. No deploy or promotion yet.
+
+## Local Java build
+
+Run scripts/build-pcm09-java.sh PINNED_UPSTREAM ACCEPTED_CORE ACCEPTED_JAR NEW_OUTPUT
+from a clean checkout, with the existing local eclipse-temurin:8-jdk image.
+The script regenerates the historical accepted source and verifies only
+Libretro.java changed (and build.xml unchanged), then compiles Java 8, runs
+the pause policy test at both thresholds and the PCM06 WAV lifecycle regression.
+It copies the exact accepted native core, checks class inventory/Java 8
+compatibility and probe markers, records the JAR byte-delta count and hashes.
+A full Java rebuild may change other class bytes through compiler differences;
+report this rather than claiming binary equivalence. The new JAR hash must
+be reviewed before packaging. No ADB, native rebuild or deployment.
+New user-supplied game variants may be evaluated later with the stable
+universal launcher, independently of the pause A/B; no ROMs in GitHub.
