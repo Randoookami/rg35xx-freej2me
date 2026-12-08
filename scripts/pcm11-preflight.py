@@ -94,15 +94,20 @@ def profiles(root):
     return result
 
 def ports(adb):
-    # Explicit glob rather than unreliable ls -1; only project-named entries.
-    output = adb.shell('for p in /mnt/SDCARD/Roms/PORTS/J2ME*; do '
-                       'if test -f "$p"; then printf "%s\\n" "$p"; fi; done')
-    rows = output.splitlines() if output else []
-    require(len(rows) == len(set(rows)), "duplicate PORTS path")
-    for path in rows:
-        require(path.startswith(d.CARD + "/Roms/PORTS/J2ME") and
-                re.fullmatch(r"[A-Za-z0-9_. -]+", Path(path).name), "unsafe PORTS entry")
-    return sorted(rows)
+    # Reuse the target-qualified framed listing, including its tolerance of
+    # empty LF records introduced by Windows ADB / the target terminal.
+    archive = load("pcm-archive-ports")
+    directory = d.CARD + "/Roms/PORTS"
+    rows = []
+    for name in archive.inventory(adb, directory):
+        if not name.startswith("J2ME"):
+            continue
+        require(re.fullmatch(r"[A-Za-z0-9_. -]+", name), "unsafe PORTS entry: " + repr(name))
+        path = directory + "/" + name
+        if adb.state(path) == "FILE":
+            rows.append(path)
+    require(len(rows) == len({p.casefold() for p in rows}), "FAT PORTS name collision")
+    return rows
 
 def capture(adb, root):
     root.mkdir()
