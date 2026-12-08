@@ -29,7 +29,10 @@ def inventory(adb, directory):
                   'case "$p" in ./.|./..) continue ;; esac; '
                   'if test -e "$p"; then echo "PCM_ENTRY:$p"; fi; '
                   'done; echo PCM_LIST_OK')
-    lines=raw.splitlines()
+    # Windows ADB / target terminal can introduce extra empty lines.
+    # Ignore only empty LF records, never whitespace-only or malformed records.
+    # FAT filenames cannot contain newline characters.
+    lines=[row for row in raw.split("\n") if row != ""]
     require(len(lines)>=2 and lines[0]=="PCM_LIST_BEGIN" and lines[-1]=="PCM_LIST_OK",
             "inventory framing failed for "+directory+": "+repr(raw[:4000]))
     names=[]

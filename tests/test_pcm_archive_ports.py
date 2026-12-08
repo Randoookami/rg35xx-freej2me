@@ -97,6 +97,19 @@ class ArchiveTest(unittest.TestCase):
                     return subprocess.check_output(["sh","-c",cmd],text=True).strip()
             self.assertEqual(ORIGINAL_INVENTORY(Shell(),tmp),[])
 
+    def test_inventory_adb_empty_lines(self):
+        class Shell:
+            def shell(self,cmd):
+                return "PCM_LIST_BEGIN\n\nPCM_ENTRY:./Name with space.sh\n\nPCM_ENTRY:./.hidden\n\nPCM_LIST_OK"
+        self.assertEqual(ORIGINAL_INVENTORY(Shell(),m.PORTS),[".hidden","Name with space.sh"])
+
+    def test_inventory_whitespace_not_ignored(self):
+        class Shell:
+            def shell(self,cmd):
+                return "PCM_LIST_BEGIN\n\n  \nPCM_LIST_OK"
+        with self.assertRaisesRegex(ValueError,"invalid inventory record"):
+            ORIGINAL_INVENTORY(Shell(),m.PORTS)
+
     def test_inventory_bad_output(self):
         class Shell:
             def shell(self,cmd):

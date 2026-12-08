@@ -24,3 +24,10 @@ on malformed names or records. Host tests now execute the generated shell
 command for hidden/normal names, spaces, directories and empty directory, and
 reject malformed output and traversal. This does not substitute for the real
 GarlicOS shell. Other archival safeguards remain unchanged.
+
+The second physical attempt (5c7d3a7) passed the eight-game stable gate and
+reported an empty inventory record. Ignore only empty LF records, including
+between framed entries, while retaining all nonempty record/name validation.
+The origin of the extra line endings is not established (ADB/terminal newline
+translation is plausible). Added regression tests for the observed empty
+record and whitespace-only invalid records. No change to move/backup logic.
