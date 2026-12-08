@@ -1,0 +1,22 @@
+name: PCM Universal incremental library
+on:
+  push:
+    branches: [experiment/pcm-audio-bridge-01]
+    paths:
+      - 'scripts/pcm-universal-add.py'
+      - 'tests/test_pcm_universal_add.py'
+      - '.github/workflows/pcm-universal-add.yml'
+  pull_request:
+    paths:
+      - 'scripts/pcm-universal-add.py'
+      - 'tests/test_pcm_universal_add.py'
+      - '.github/workflows/pcm-universal-add.yml'
+permissions:
+  contents: read
+jobs:
+  fake-adb:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Additive library regression
+        run: python3 -m unittest discover -s tests -p 'test_pcm_universal_add.py' -v
