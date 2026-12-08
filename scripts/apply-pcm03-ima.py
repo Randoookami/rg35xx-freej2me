@@ -28,6 +28,7 @@ def main(upstream,dest):
     anchor="\t/* This method will decode a single IMA ADPCM sample to linear PCM_S16LE sample. */"
     s=replace(s,anchor,(SRC/"native-mono-method.txt").read_text()+anchor)
     ima.write_text(s)
+    subprocess.run([sys.executable,str(ROOT/"scripts/apply-pcm06-wav-lifecycle.py"),str(dest)],check=True)
     print("PCM03_IMA_INTEGRATION_PATCH=PASS")
 
 if __name__=="__main__":

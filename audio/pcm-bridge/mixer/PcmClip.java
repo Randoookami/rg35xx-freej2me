@@ -35,6 +35,7 @@ public final class PcmClip implements Clip {
                 n+=count;pos+=count;
             }
             if(loops==0 && pos>=data.length/2){playing=false;ended=true;}
+            if(!playing)mixer.deactivateOwned(this);
             return n;
         }
         public void afterRender(){dispatchEnd();}
@@ -75,12 +76,16 @@ public final class PcmClip implements Clip {
     @Override public void loop(int count){if(count< -1)throw new IllegalArgumentException("loops");begin(count);}
     private void begin(int count){
         int frame;
-        synchronized(mixer){requireOpen();if(playing)return;loops=count;ended=false;playing=pos<data.length/2;frame=pos;}
+        synchronized(mixer){
+            requireOpen();if(playing)return;
+            if(pos<data.length/2)mixer.activateOwned(source);
+            loops=count;ended=false;playing=pos<data.length/2;frame=pos;
+        }
         if(isRunning())fire(LineEvent.Type.START,frame);
     }
     @Override public void stop(){
         int frame;
-        synchronized(mixer){if(data==null||!playing){ended=false;return;}playing=false;ended=false;frame=pos;}
+        synchronized(mixer){if(data==null||!playing){ended=false;return;}playing=false;ended=false;frame=pos;mixer.deactivateOwned(source);}
         fire(LineEvent.Type.STOP,frame);
     }
     @Override public void close(){

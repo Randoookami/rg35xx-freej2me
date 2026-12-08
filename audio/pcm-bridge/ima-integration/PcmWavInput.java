@@ -18,7 +18,7 @@ public final class PcmWavInput {
     }
     private static int u16(byte[] b,int p){return (b[p]&255)|((b[p+1]&255)<<8);}
     private static long u32(byte[] b,int p){return u16(b,p)|((long)u16(b,p+2)<<16);}
-    public static AudioInputStream open(InputStream stream,int budget)throws IOException,UnsupportedAudioFileException{
+    public static byte[] readBounded(InputStream stream)throws IOException{
         byte[] b;
         try(InputStream in=stream;ByteArrayOutputStream buffer=new ByteArrayOutputStream()){
             byte[] temp=new byte[8192];
@@ -29,6 +29,13 @@ public final class PcmWavInput {
             }
             b=buffer.toByteArray();
         }
+        return b;
+    }
+    public static AudioInputStream open(InputStream stream,int budget)throws IOException,UnsupportedAudioFileException{
+        return open(readBounded(stream),budget);
+    }
+    public static AudioInputStream open(byte[] b,int budget)throws IOException,UnsupportedAudioFileException{
+        check(b!=null&&b.length<=MAX_FILE,"file limit");
         check(b.length>=12 && tag(b,0,"RIFF") && tag(b,8,"WAVE"),"RIFF/WAVE");
         long riffEnd=8+u32(b,4);
         check(riffEnd>=12 && riffEnd<=b.length,"RIFF length");
@@ -36,7 +43,12 @@ public final class PcmWavInput {
         long fact=-1;
         for(int p=12;p<riffEnd;){
             check(p+8L<=riffEnd,"chunk header");
-            long size=u32(b,p+4), next=p+8L+size+(size&1);
+            long size=u32(b,p+4), rawEnd=p+8L+size, next=rawEnd+(size&1);
+            // Accept only a missing final pad on complete unsigned 8-bit mono PCM.
+            // Never accept missing payload, non-final padding or compressed truncation.
+            if(next>riffEnd && (size&1)==1 && rawEnd==riffEnd && riffEnd==b.length
+                && tag(b,p,"data") && fmt>=0 && u16(b,fmt)==1
+                && u16(b,fmt+2)==1 && u16(b,fmt+12)==1 && u16(b,fmt+14)==8) next=rawEnd;
             check(next<=riffEnd,"chunk length");
             if(tag(b,p,"fmt ")){check(fmt<0&&size>=16,"fmt");fmt=p+8;fmtLen=(int)size;}
             else if(tag(b,p,"data")){check(data<0,"duplicate data");data=p+8;dataLen=(int)size;}

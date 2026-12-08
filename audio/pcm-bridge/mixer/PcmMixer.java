@@ -16,6 +16,10 @@ public final class PcmMixer implements AutoCloseable {
     private final Source[] sources = new Source[MAX_SOURCES];
     private final int[] ownedBytes = new int[MAX_SOURCES];
     private final int[] gains = new int[MAX_SOURCES];
+    // Decoded software clips are registered independently of the eight live inputs.
+    public static final int MAX_LOADED_CLIPS = 64;
+    private final Source[] loaded = new Source[MAX_LOADED_CLIPS];
+    private final int[] loadedBytes = new int[MAX_LOADED_CLIPS];
     private final short[] scratch = new short[SAMPLES];
     private final int[] sum = new int[SAMPLES];
     private int clipBytes;
@@ -43,6 +47,7 @@ public final class PcmMixer implements AutoCloseable {
     public synchronized int add(Source source, int percent) {
         if (source == null || source instanceof Clip) throw new IllegalArgumentException("source");
         int g = gain(percent), slot = freeSlot();
+        if(loadedIndex(source)>=0)throw new IllegalArgumentException("registered clip");
         for (Source existing : sources) if (existing == source) throw new IllegalArgumentException("duplicate source");
         sources[slot] = source; gains[slot] = g; return slot;
     }
@@ -58,23 +63,52 @@ public final class PcmMixer implements AutoCloseable {
         sources[slot] = clip; gains[slot] = g;
         return slot;
     }
-    /** Transfer a decoded clip payload to a unique source identity, no extra copy. */
+    private int loadedIndex(Source s) {
+        for (int i=0;i<loaded.length;i++) if(loaded[i]==s) return i;
+        return -1;
+    }
+    /** Reserve decoded payload, not an active mixer input. */
     synchronized void attachOwned(Source s, int bytes) {
-        if (bytes <= 0 || bytes > MAX_CLIP_BYTES - clipBytes)
-            throw new IllegalArgumentException("clip budget");
-        int slot = add(s,100);
-        ownedBytes[slot] = bytes;
-        clipBytes += bytes;
+        requireOpen();
+        if (s==null || loadedIndex(s)>=0) throw new IllegalArgumentException("duplicate clip");
+        if (bytes<=0 || bytes>MAX_CLIP_BYTES-clipBytes) throw new IllegalArgumentException("clip budget");
+        for (Source active:sources) if(active==s) throw new IllegalArgumentException("duplicate source");
+        for(int i=0;i<loaded.length;i++) if(loaded[i]==null) {
+            loaded[i]=s; loadedBytes[i]=bytes; clipBytes+=bytes; return;
+        }
+        throw new IllegalStateException("loaded clip limit");
+    }
+    synchronized void activateOwned(Source s) {
+        requireOpen();
+        if(s==null||loadedIndex(s)<0)throw new IllegalStateException("clip not registered");
+        for(Source active:sources)if(active==s)return;
+        int slot=freeSlot(); sources[slot]=s; gains[slot]=100;
+    }
+    synchronized void deactivateOwned(Source s) {
+        for(int i=0;i<sources.length;i++)if(sources[i]==s){
+            // Leave gain intact for the final samples of the current render call.
+            sources[i]=null; return;
+        }
     }
     synchronized void detachOwned(Source s) {
-        for (int i=0;i<sources.length;i++) if(sources[i]==s) { release(i); return; }
+        if(s==null)return;
+        int i=loadedIndex(s);
+        if(i<0)return;
+        deactivateOwned(s);
+        loaded[i]=null;clipBytes-=loadedBytes[i];loadedBytes[i]=0;
+        try{s.close();}catch(IOException|RuntimeException ex){failures++;}
     }
-    /** Called by the single render worker, after the block lock has been released. */
+    /** Natural end callbacks must survive removal from the active input slots. */
     public void dispatchEvents() {
-        for (int i=0;i<sources.length;i++) {
+        for(int i=0;i<sources.length;i++){
             Source s;
-            synchronized(this) { s=sources[i]; }
-            if(s!=null) s.afterRender();
+            synchronized(this){s=sources[i];if(s!=null&&loadedIndex(s)>=0)s=null;}
+            if(s!=null)s.afterRender();
+        }
+        for(int i=0;i<loaded.length;i++){
+            Source s;
+            synchronized(this){s=loaded[i];}
+            if(s!=null)s.afterRender();
         }
     }
     public synchronized void setGain(int slot, int percent) { source(slot); gains[slot] = gain(percent); }
@@ -95,6 +129,7 @@ public final class PcmMixer implements AutoCloseable {
     }
     private void release(int slot) {
         Source s = sources[slot];
+        if(s!=null&&loadedIndex(s)>=0){detachOwned(s);return;}
         sources[slot] = null;
         clipBytes -= ownedBytes[slot];
         ownedBytes[slot] = 0;
@@ -134,6 +169,7 @@ public final class PcmMixer implements AutoCloseable {
     @Override public synchronized void close() {
         if (closed) return;
         for (int i = 0; i < sources.length; i++) if (sources[i] != null) release(i);
+        for (Source s:loaded)if(s!=null)detachOwned(s);
         closed = true;
     }
     private static final class Clip implements Source {
