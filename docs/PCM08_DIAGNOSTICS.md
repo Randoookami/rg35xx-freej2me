@@ -51,3 +51,21 @@ diagnostic namespace with independent readback. Preserve the original PCM07
 and dmix installations, ROMs and saves. Use a comparable game session and a
 known-clean control, collect the single summary and user observations. Only
 then choose whether to investigate transport buffering or shared Java timing.
+
+## Native ARM build preparation
+
+`scripts/build-pcm08-arm.sh PINNED_UPSTREAM ACCEPTED_CORE ACCEPTED_JAR NEW_OUTPUT`
+requires Linux HOME, a clean port checkout, the exact pinned upstream HEAD, the
+two accepted PCM06 binary hashes, and the already installed private Docker image.
+The upstream repository may be a previously generated source checkout: the
+overlay clones its committed pin into a fresh directory rather than using its
+dirty working tree. A historical reference is regenerated from
+e4b760bc216d8beb5c7acd0c618233ece9094a0f. The native source-tree delta must be
+exactly two new diagnostic files and changes to freej2me_libretro.c and
+Makefile.common. This checks file-level scope, not machine-code equivalence.
+The ARM build runs offline and never rebuilds Java. Static qualification
+compares ABI, dependency and export sets against the pinned accepted core,
+checks the diagnostic marker and the exact Java hash. Output is host-only:
+build.log, artifacts/SHA256SUMS, PCM08_SOURCE and the two binaries. No ADB
+or deployment; ARM execution and installed-path checks remain separate gates.
+The source preflight CI does not use the private ARM toolchain.
