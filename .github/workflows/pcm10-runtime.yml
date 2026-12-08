@@ -1,0 +1,56 @@
+name: PCM10 runtime geometry and timing
+on:
+  push:
+    branches: [experiment/pcm-audio-bridge-01]
+    paths: ['video/pcm10/**','scripts/test-pcm10-runtime.sh','.github/workflows/pcm10-runtime.yml']
+  pull_request:
+    paths: ['video/pcm10/**','scripts/test-pcm10-runtime.sh','.github/workflows/pcm10-runtime.yml']
+permissions:
+  contents: read
+jobs:
+  runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          repository: TASEmulators/freej2me-plus
+          ref: 52b25f75824d247c23e352625be45157bfe87620
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+      - name: Build exact historical reference and candidate
+        run: |
+          T="$RUNNER_TEMP/pcm10-runtime"
+          mkdir -p "$T/native-overlay" "$T/java-overlay"
+          git archive e4b760bc216d8beb5c7acd0c618233ece9094a0f | tar -x -C "$T/native-overlay"
+          git archive 2b2f307336eb08ef3006e8dd06d782852439cc3d | tar -x -C "$T/java-overlay"
+          for KIND in native java; do
+            python3 "$T/$KIND-overlay/scripts/apply-pcm03-ima.py" "$PWD/upstream" "$T/$KIND-reference"
+            python3 "$T/$KIND-overlay/scripts/apply-pcm04-lifecycle.py" "$T/$KIND-reference"
+          done
+          python3 scripts/apply-pcm10-video.py "$PWD/upstream" "$T/candidate"
+          python3 scripts/check-pcm10-source-delta.py "$T/native-reference" "$T/java-reference" "$T/candidate"
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends ant
+          for SRC in "$T/java-reference" "$T/candidate"; do
+            (cd "$SRC" && ant -Dsource.version=1.8 -Dtarget.version=1.8 jar-libretro)
+          done
+          for SRC in "$T/native-reference" "$T/candidate"; do
+            make -C "$SRC/src/libretro" -j2 platform=unix
+          done
+      - name: Runtime geometry, pointer, reset and paced comparison
+        run: |
+          T="$RUNNER_TEMP/pcm10-runtime"
+          bash scripts/test-pcm10-runtime.sh "$T/native-reference" "$T/java-reference" "$T/candidate" "$T/results"
+      - name: Preserve all runtime logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pcm10-runtime-logs
+          path: ${{ runner.temp }}/pcm10-runtime/results/**/run.log
