@@ -10,3 +10,7 @@ Example:
     bash scripts/build-pcm05-arm.sh /path/to/pinned/freej2me-plus "$HOME/pcm05-arm-01"
 
 Return build.log and SHA256SUMS (if successful). Do not copy artifacts onto device yet. Next: verify actual Zulu runtime with read-only ADB inspection and explicitly approved isolated probe deployment. Actual native dynamic loading, ARM timing, RSS, physical volume, games and saves all remain open. Existing dmix stays fallback.
+
+## Local acceptance
+
+User transcript confirms PCM05_ARM_BUILD_GATE=PASS at e4b760b; core 26bf63483394bc89ddc380cf2f9101a52e856f69d43e267e162ad403f36a37b1, emulator JAR 1a70f8fe4137a7bc2bc0f3e1ade874d60725ed88c689ba645a1f7c4367b4296f, probe 7cd55b91f3e9e4bf6854eeb06a4b05c5679496a1e725d554c4f45ccc66df61ff. Direct Zulu ARMHF launch and Gervill functional probe accepted; see PCM05_GERVILL.md for actual evidence and timing screen.
