@@ -12,3 +12,15 @@ inventory and stable library. No ROM, profile, save, runtime or unrelated
 PORTS moves. If interrupted, stop and inspect the local backup and device
 archive; no automatic rollback. To restore a shortcut, verify archived bytes
 and original destination absence before copying it back. Run while idle.
+
+## Physical inventory correction
+
+The first local run at cb75d0c passed 13 tests and the real stable eight-game
+gate, but stopped at invalid inventory before creating backup or changing TF2.
+Raw invalid output was not retained, so exact target-shell behavior is unknown.
+Use cd, relative shell glob patterns with explicit dot-entry exclusion, framed
+records, and diagnostic errors preserving the unexpected output. Fail closed
+on malformed names or records. Host tests now execute the generated shell
+command for hidden/normal names, spaces, directories and empty directory, and
+reject malformed output and traversal. This does not substitute for the real
+GarlicOS shell. Other archival safeguards remain unchanged.

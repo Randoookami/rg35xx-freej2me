@@ -20,15 +20,28 @@ PORTS=d.CARD+"/Roms/PORTS"
 JAVA=d.CARD+"/Roms/JAVA"
 
 def inventory(adb, directory):
-    # Android toolbox ls does not support -1. Shell glob produces exact paths.
+    # Use relative paths and explicitly skip dot entries. The target shell's
+    # absolute hidden glob expansion did not pass the original strict parser.
+    # A framed protocol preserves spaces and detects unexpected output.
     q=shlex.quote(directory)
-    lines=adb.shell('for p in '+q+'/* '+q+'/.[!.]* '+q+'/..?*; do '
-                    'if test -e "$p"; then echo "$p"; fi; done; echo PCM_LIST_OK').splitlines()
-    require(lines and lines[-1]=="PCM_LIST_OK","inventory failed")
-    prefix=directory+"/"
-    require(all(p.startswith(prefix) and "/" not in p[len(prefix):] and p[len(prefix):] not in ("",".","..") for p in lines[:-1]),"invalid inventory")
-    names=[p[len(prefix):] for p in lines[:-1]]
-    require(len(names)==len(set(names)),"duplicate inventory names")
+    raw=adb.shell('cd '+q+' || exit 1; echo PCM_LIST_BEGIN; '
+                  'for p in ./* ./.*; do '
+                  'case "$p" in ./.|./..) continue ;; esac; '
+                  'if test -e "$p"; then echo "PCM_ENTRY:$p"; fi; '
+                  'done; echo PCM_LIST_OK')
+    lines=raw.splitlines()
+    require(len(lines)>=2 and lines[0]=="PCM_LIST_BEGIN" and lines[-1]=="PCM_LIST_OK",
+            "inventory framing failed for "+directory+": "+repr(raw[:4000]))
+    names=[]
+    for row in lines[1:-1]:
+        prefix="PCM_ENTRY:./"
+        require(row.startswith(prefix),"invalid inventory record for "+directory+": "+repr(row))
+        name=row[len(prefix):]
+        require(name not in ("",".","..") and "/" not in name and "\\" not in name
+                and all(ord(c)>=32 and c!="\x7f" for c in name) and "\ufffd" not in name,
+                "invalid inventory name for "+directory+": "+repr(row))
+        names.append(name)
+    require(len(names)==len(set(names)),"duplicate inventory names for "+directory+": "+repr(names))
     return sorted(names)
 
 def launcher(namespace,ident,rom,comment="",flags=""):

@@ -1,6 +1,7 @@
 import importlib.util
 from pathlib import Path
 import shlex
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -77,12 +78,38 @@ class ArchiveTest(unittest.TestCase):
         self.assertEqual(self.adb.writes,[])
 
     def test_inventory_shell(self):
-        with patch.object(m,"inventory",ORIGINAL_INVENTORY):
+        # Execute the actual generated command using a POSIX shell, not a
+        # mock of the expected output. Include hidden files and directories.
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            names=["Name with space.sh",".hidden","..hidden","Normal.sh"]
+            for name in names:(root/name).write_text("fixture")
+            (root/"Directory").mkdir()
             class Shell:
                 def shell(self,cmd):
-                    assert "ls -1" not in cmd
-                    return m.PORTS+"/Name with space.sh\nPCM_LIST_OK"
-            self.assertEqual(m.inventory(Shell(),m.PORTS),["Name with space.sh"])
+                    return subprocess.check_output(["sh","-c",cmd],text=True).strip()
+            self.assertEqual(ORIGINAL_INVENTORY(Shell(),tmp),sorted(names+["Directory"]))
+
+    def test_inventory_empty(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            class Shell:
+                def shell(self,cmd):
+                    return subprocess.check_output(["sh","-c",cmd],text=True).strip()
+            self.assertEqual(ORIGINAL_INVENTORY(Shell(),tmp),[])
+
+    def test_inventory_bad_output(self):
+        class Shell:
+            def shell(self,cmd):
+                return "PCM_LIST_BEGIN\nUnexpected output\nPCM_LIST_OK"
+        with self.assertRaisesRegex(ValueError,"Unexpected output"):
+            ORIGINAL_INVENTORY(Shell(),m.PORTS)
+
+    def test_inventory_traversal(self):
+        class Shell:
+            def shell(self,cmd):
+                return "PCM_LIST_BEGIN\nPCM_ENTRY:./../bad\nPCM_LIST_OK"
+        with self.assertRaisesRegex(ValueError,"invalid inventory name"):
+            ORIGINAL_INVENTORY(Shell(),m.PORTS)
 
 ORIGINAL_INVENTORY=m.inventory
 if __name__=="__main__":
